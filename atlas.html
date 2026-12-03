@@ -6,11 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Spritesheet Generator FNF</title>
 
-    <link rel="stylesheet" href="css/themes.css">
-    <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/layout.css">
-    <link rel="stylesheet" href="css/components.css">
-    <link rel="stylesheet" href="css/windows.css">
+    <link rel="stylesheet" href="css/themes.css?v=20">
+    <link rel="stylesheet" href="css/base.css?v=20">
+    <link rel="stylesheet" href="css/components.css?v=20">
+    <link rel="stylesheet" href="css/windows.css?v=20">
+    <link rel="stylesheet" href="css/ui.css?v=20">
+    <script src="js/ui.js?v=20"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#020308">
@@ -48,7 +49,7 @@
 
     <div class="drag-overlay" id="dragOverlay">
         <div class="drag-overlay-content">
-            <img src="https://cdn-icons-png.flaticon.com/512/716/716784.png"
+            <img src="assets/icons/upload.svg"
                 style="width: 80px; filter: brightness(0) invert(1); margin-bottom: 20px;"><br>
             SUELTA EL ARCHIVO AQUÍ
         </div>
@@ -61,41 +62,38 @@
 
         <div class="window-nav">
             <button class="win-btn active" onclick="window.location.href='index.html'" id="navHome"><img
-                    src="https://cdn-icons-png.flaticon.com/128/4675/4675164.png" class="icon" alt="Inicio">
+                    src="assets/icons/home.svg" class="icon" alt="Inicio">
                 Inicio</button>
             <button class="win-btn" onclick="openWindow('win-escaner')" id="navEscaner" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/128/10301/10301595.png" class="icon" alt="Escaner">
+                    src="assets/icons/scan.svg" class="icon" alt="Escaner">
                 Escáner</button>
             <button class="win-btn" onclick="openWindow('win-orden')" id="navOrden" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/151/151210.png" class="icon" alt="Secuenciador">
+                    src="assets/icons/layers.svg" class="icon" alt="Secuenciador">
                 Secuenciador</button>
             <button class="win-btn" onclick="openWindow('win-afinador')" id="navAfinador" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/126/126472.png" class="icon" alt="Afinador">
+                    src="assets/icons/tune.svg" class="icon" alt="Afinador">
                 Afinador</button>
-            <button class="win-btn psych-mode" onclick="openWindow('win-psych')" id="navPsych"
-                style="display:none;"><img src="https://cdn-icons-png.flaticon.com/512/3135/3135692.png" class="icon"
-                    alt="Psych"> Psych Live</button>
 
             <button class="win-btn" onclick="openWindow('win-compresor')" id="navCompresor" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/8208/8208316.png" class="icon" alt="Comprimir">
+                    src="assets/icons/compress.svg" class="icon" alt="Comprimir">
                 Compresor PNG</button>
             <button class="win-btn" onclick="openWindow('win-audio')" id="navAudio"
                 style="display:none; color: #ffaa00; border-color: #ffaa00;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/862/862700.png" class="icon"
+                    src="assets/icons/music.svg" class="icon"
                     style="filter: brightness(0) saturate(100%) invert(67%) sepia(98%) saturate(1906%) hue-rotate(359deg) brightness(101%) contrast(105%);"
                     alt="Audio"> Compresor OGG</button>
             <button class="win-btn" onclick="openWindow('win-atlas')" id="navAtlas"
                 style="display:none; color: #ff3366; border-color: #ff3366;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/8243/8243003.png" class="icon"
+                    src="assets/icons/atlas.svg" class="icon"
                     style="filter: brightness(0) saturate(100%) invert(32%) sepia(97%) saturate(2250%) hue-rotate(327deg) brightness(101%) contrast(106%);"
                     alt="Atlas"> Conversor Atlas</button>
 
             <button class="win-btn btn-pack" onclick="repackAndExport()" id="navPack" style="display:none;"
                 title="Desduplica y Empaqueta en ZIP."><img
-                    src="https://cdn-icons-png.flaticon.com/512/1159/1159330.png" class="icon" alt="Pack"> Descargar
+                    src="assets/icons/zip.svg" class="icon" alt="Pack"> Descargar
                 ZIP</button>
             <button class="win-btn btn-export" onclick="exportarActual()" id="navExport" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/2874/2874091.png" class="icon" id="iconExport"
+                    src="assets/icons/download.svg" class="icon" id="iconExport"
                     alt="Export"> Solo Guardar XML</button>
         </div>
     </div>
@@ -104,72 +102,188 @@
 
         <div id="win-atlas" class="window-content">
             <h2 class="section-title" style="color: #ff3366;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/8243/8243003.png" class="icon"
+                    src="assets/icons/atlas.svg" class="icon"
                     style="filter: brightness(0) saturate(100%) invert(32%) sepia(97%) saturate(2250%) hue-rotate(327deg) brightness(101%) contrast(106%);"
                     alt="Atlas"> Conversor Animate Atlas</h2>
 
-            <div style="display:flex; flex-wrap: wrap; gap:10px; margin-bottom: 20px;">
+            <!-- ============ CARGA DE ARCHIVOS ============ -->
+            <div class="at-upload-grid">
+                <input type="file" id="atlasAllUpload" class="hidden-file" accept=".zip,.json,.png" multiple>
+                <button class="btn-pildora at-up at-up-main" id="btnAtlasAll"
+                    onclick="document.getElementById('atlasAllUpload').click();"
+                    title="Un .zip con todo, o selecciona varios archivos a la vez">
+                    <img src="assets/icons/zip.svg" class="icon icon-black" alt="Subir"> SUBIR TODO (ZIP o varios archivos)
+                </button>
+
                 <input type="file" id="atlasAnimUpload" class="hidden-file" accept=".json">
-                <button class="btn-pildora"
-                    style="flex:1; padding: 15px; font-size: 1rem; background: #ff3366; color: #000; border:none;"
+                <button class="btn-pildora at-up" id="btnAtlasAnim"
                     onclick="document.getElementById('atlasAnimUpload').click();">
-                    <img src="https://cdn-icons-png.flaticon.com/128/136/136443.png" class="icon icon-black"
-                        alt="Upload"> CARGAR ANIMATION.JSON
+                    <img src="assets/icons/file-json.svg" class="icon icon-black" alt="Subir"> Animation.json
                 </button>
 
-                <input type="file" id="atlasJsonUpload" class="hidden-file" accept=".json">
-                <button class="btn-pildora"
-                    style="flex:1; padding: 15px; font-size: 1rem; background: #ff3366; color: #000; border:none;"
-                    onclick="document.getElementById('atlasJsonUpload').click();">
-                    <img src="https://cdn-icons-png.flaticon.com/128/136/136443.png" class="icon icon-black"
-                        alt="Upload"> CARGAR SPRITEMAP.JSON
+                <input type="file" id="atlasJsonUpload" class="hidden-file" accept=".json" multiple>
+                <button class="btn-pildora at-up" id="btnAtlasMapJson"
+                    onclick="document.getElementById('atlasJsonUpload').click();"
+                    title="Puedes elegir varios (spritemap1.json, spritemap2.json...)">
+                    <img src="assets/icons/file-json.svg" class="icon icon-black" alt="Subir"> spritemap.json
                 </button>
 
-                <input type="file" id="atlasPngUpload" class="hidden-file" accept="*/*">
-                <button class="btn-pildora"
-                    style="flex:1; padding: 15px; font-size: 1rem; background: #ff3366; color: #000; border:none;"
-                    onclick="document.getElementById('atlasPngUpload').click();">
-                    <img src="https://cdn-icons-png.flaticon.com/512/716/716784.png" class="icon icon-black"
-                        alt="Upload"> CARGAR SPRITEMAP.PNG
+                <input type="file" id="atlasPngUpload" class="hidden-file" accept=".png,image/png" multiple>
+                <button class="btn-pildora at-up" id="btnAtlasMapPng"
+                    onclick="document.getElementById('atlasPngUpload').click();"
+                    title="Puedes elegir varios (spritemap1.png, spritemap2.png...)">
+                    <img src="assets/icons/image.svg" class="icon icon-black" alt="Subir"> spritemap.png
                 </button>
 
                 <input type="file" id="atlasCharJsonUpload" class="hidden-file" accept=".json">
-                <button class="btn-pildora" id="btnAtlasCharJson"
-                    style="flex:1; padding: 15px; font-size: 1rem; background: #222; color: #aaa; border: 1px dashed #555;"
+                <button class="btn-pildora at-up at-up-opt" id="btnAtlasCharJson"
                     onclick="document.getElementById('atlasCharJsonUpload').click();"
-                    title="Opcional: Archivo del personaje de Psych Engine">
-                    <img src="https://cdn-icons-png.flaticon.com/128/136/136443.png" class="icon"
-                        style="filter: grayscale(1);" alt="Upload"> CARGAR CHARACTER.JSON (Opcional)
+                    title="Opcional: el .json del personaje (Psych Engine o V-Slice)">
+                    <img src="assets/icons/file-json.svg" class="icon icon-black" alt="Subir"> character.json (opcional)
                 </button>
             </div>
 
-            <div class="split-workspace" style="align-items: flex-start;">
-                <div class="psych-panel" style="flex: 1; border-color:#ff3366;">
-                    <h3 style="color: var(--text); margin-top:0;">Opciones de Atlas</h3>
-                    <p style="font-size: 0.8rem; color:#aaa;">Ordena el formato FlxAnimate a un Spritesheet Sparrow
-                        clásico + JSON para Psych Engine.</p>
+            <div id="atlasStatus" class="at-status">
+                <span class="at-chip" id="chipAnim">Animation.json —</span>
+                <span class="at-chip" id="chipMaps">spritemap —</span>
+                <span class="at-chip" id="chipChar">character.json —</span>
+                <span class="at-chip at-chip-info" id="chipInfo"></span>
+            </div>
 
-                    <div class="inner-glass-box" style="margin-top: 15px;">
-                        <div class="form-group" style="margin-bottom:10px;">
-                            <label style="color:var(--text); font-size:0.85rem;">Nombre de Exportación (Sin
-                                extensión)</label>
-                            <input type="text" id="txtAtlasExportName" placeholder="ej: mi_personaje"
-                                class="inner-glass-box">
+            <div id="atlasEmpty" class="at-empty">
+                <img src="assets/icons/atlas.svg" class="icon-lg" alt="">
+                <div><b>Sube los archivos del Texture Atlas de Adobe Animate.</b></div>
+                <div class="at-muted">Animation.json + spritemap.json + spritemap.png (o un .zip con todo). También puedes soltarlos aquí.</div>
+            </div>
+
+            <div id="atlasWork" style="display:none;">
+                <div class="rs-tabs at-tabs" role="tablist">
+                    <button class="rs-tab active" data-at-tab="anims"><img src="assets/icons/film.svg" class="icon-sm icon-black" alt=""> Animaciones</button>
+                    <button class="rs-tab" data-at-tab="editor"><img src="assets/icons/move.svg" class="icon-sm icon-black" alt=""> Editor de partes</button>
+                    <button class="rs-tab" data-at-tab="export"><img src="assets/icons/download.svg" class="icon-sm icon-black" alt=""> Optimizar y exportar</button>
+                </div>
+
+                <!-- ============ PESTAÑA: ANIMACIONES ============ -->
+                <div class="at-pane active" data-at-pane="anims">
+                    <div class="split-workspace at-split">
+                        <div class="psych-panel at-panel">
+                            <div class="at-row at-row-between">
+                                <h3 class="at-h3">Animaciones</h3>
+                                <select id="atlasSourceSel" class="inner-glass-box at-select" title="De dónde salen las animaciones">
+                                    <option value="auto">Fuente: automática</option>
+                                    <option value="labels">Etiquetas de la línea de tiempo</option>
+                                    <option value="symbols">Símbolos de la biblioteca</option>
+                                    <option value="char">Animaciones del character.json</option>
+                                </select>
+                            </div>
+                            <div class="at-row at-muted at-small">
+                                <span id="atlasAnimCount">0 animaciones</span>
+                                <span class="at-spacer"></span>
+                                <button class="at-link" id="btnAtlasAll1">Todas</button>
+                                <button class="at-link" id="btnAtlasNone">Ninguna</button>
+                            </div>
+                            <div id="atlasAnimList" class="at-anim-list"></div>
                         </div>
-                        <div style="display:flex; flex-direction:column; gap:12px;">
-                            <label style="color:var(--text); font-size:0.85rem; font-weight:bold;">
-                                <input type="checkbox" id="chkExportAtlasRaw" style="accent-color:#ffaa00; scale:1.2;"
-                                    onchange="toggleAtlasRawMode()">
-                                <span style="color:#ffaa00;">Descargar Animate Atlas (PNG + 2 JSON)</span>
-                            </label>
 
-                            <div id="atlasResizeConfig"
-                                style="display:none; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; border: 1px solid #ffaa00;">
-                                <label style="color:var(--text); font-size:0.85rem;">Factor de Reducción Atlas</label>
-                                <div style="display:flex; gap:10px; margin-top:5px;">
-                                    <select id="selAtlasResizeFactor" class="inner-glass-box"
-                                        style="flex:1; padding:6px; border:1px solid #ffaa00; color:#ffaa00; font-weight:bold;"
-                                        onchange="checkAtlasCustomResize()">
+                        <div class="psych-panel at-panel">
+                            <div class="at-row at-row-between">
+                                <h3 class="at-h3" id="atlasPlayerTitle">Vista previa</h3>
+                                <span class="at-muted at-small" id="atlasFrameLbl">0 / 0</span>
+                            </div>
+                            <div class="inner-glass-box square-preview lg at-stage bg-checker" id="atlasPreviewBox">
+                                <canvas id="atlasPreviewCanvas"></canvas>
+                            </div>
+                            <input type="range" id="atlasFrameSlider" min="0" max="0" value="0" class="at-slider">
+                            <div class="at-row at-row-center at-wrap">
+                                <button class="tool-btn" id="btnAtlasPrev" title="Frame anterior"><img src="assets/icons/chevron-left.svg" class="icon-sm icon-black" alt="&lt;"></button>
+                                <button class="tool-btn" id="btnAtlasPlay" title="Reproducir / Pausar"><img src="assets/icons/pause.svg" class="icon-sm icon-black" id="icoAtlasPlay" alt="Play"></button>
+                                <button class="tool-btn" id="btnAtlasNext" title="Frame siguiente"><img src="assets/icons/chevron-right.svg" class="icon-sm icon-black" alt="&gt;"></button>
+                                <label class="tool-btn at-check"><input type="checkbox" id="chkAtlasOnion"> Papel cebolla</label>
+                                <select id="atlasBgSel" class="inner-glass-box at-select at-select-sm" title="Fondo">
+                                    <option value="bg-checker">Cuadros</option>
+                                    <option value="bg-dark">Oscuro</option>
+                                    <option value="bg-light">Blanco</option>
+                                    <option value="bg-green">Verde</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ PESTAÑA: EDITOR DE PARTES ============ -->
+                <div class="at-pane" data-at-pane="editor">
+                    <div class="split-workspace at-split">
+                        <div class="psych-panel at-panel at-panel-wide">
+                            <div class="at-row at-row-between at-wrap">
+                                <select id="atlasEditAnimSel" class="inner-glass-box at-select" title="Animación a editar"></select>
+                                <div class="at-row at-wrap">
+                                    <button class="tool-btn active" data-at-mode="part" title="Arrastra una parte del personaje"><img src="assets/icons/cursor.svg" class="icon-sm icon-black" alt=""> Mover parte</button>
+                                    <button class="tool-btn" data-at-mode="anim" title="Arrastra toda la animación"><img src="assets/icons/move.svg" class="icon-sm icon-black" alt=""> Mover animación</button>
+                                    <button class="tool-btn" data-at-mode="view" title="Arrastra para desplazar la vista"><img src="assets/icons/zoom-in.svg" class="icon-sm icon-black" alt=""> Navegar</button>
+                                </div>
+                            </div>
+                            <div class="inner-glass-box square-preview lg at-stage at-edit-stage bg-checker" id="atlasEditBox">
+                                <canvas id="atlasEditCanvas"></canvas>
+                                <div class="at-stage-hint" id="atlasEditHint">Toca una parte para seleccionarla y arrástrala. Flechas: mover 1 px (Shift: 10 px).</div>
+                            </div>
+                            <input type="range" id="atlasEditSlider" min="0" max="0" value="0" class="at-slider">
+                            <div class="at-row at-row-center at-wrap">
+                                <button class="tool-btn" id="btnAtlasEditPrev"><img src="assets/icons/chevron-left.svg" class="icon-sm icon-black" alt="&lt;"></button>
+                                <span class="at-muted at-small" id="atlasEditFrameLbl">0 / 0</span>
+                                <button class="tool-btn" id="btnAtlasEditNext"><img src="assets/icons/chevron-right.svg" class="icon-sm icon-black" alt="&gt;"></button>
+                                <button class="tool-btn" id="btnAtlasEditFit" title="Ajustar a la vista"><img src="assets/icons/fit.svg" class="icon-sm icon-black" alt=""> Ajustar</button>
+                                <label class="tool-btn at-check"><input type="checkbox" id="chkAtlasEditOnion"> Papel cebolla</label>
+                            </div>
+                        </div>
+
+                        <div class="psych-panel at-panel">
+                            <h3 class="at-h3">Animación</h3>
+                            <div class="at-grid2">
+                                <label class="at-field">Mover X <input type="number" id="atlasAnimOffX" class="inner-glass-box" step="1" value="0"></label>
+                                <label class="at-field">Mover Y <input type="number" id="atlasAnimOffY" class="inner-glass-box" step="1" value="0"></label>
+                            </div>
+                            <button class="btn-pildora btn-secundario at-btn-sm" id="btnAtlasAnimReset"><img src="assets/icons/undo.svg" class="icon-sm icon-black" alt=""> Restablecer posición</button>
+
+                            <h3 class="at-h3" style="margin-top:8px;">Partes del personaje</h3>
+                            <div class="at-row at-wrap at-small">
+                                <label class="at-check"><input type="radio" name="atlasPartScope" value="anim" checked> Solo en esta animación</label>
+                                <label class="at-check"><input type="radio" name="atlasPartScope" value="all"> En todas</label>
+                            </div>
+                            <div id="atlasPartSel" class="at-part-sel">Ninguna parte seleccionada</div>
+                            <div class="at-grid2">
+                                <label class="at-field">X <input type="number" id="atlasPartX" class="inner-glass-box" step="1" value="0" disabled></label>
+                                <label class="at-field">Y <input type="number" id="atlasPartY" class="inner-glass-box" step="1" value="0" disabled></label>
+                            </div>
+                            <div class="at-row at-wrap">
+                                <button class="btn-pildora btn-secundario at-btn-sm" id="btnAtlasPartUp" title="Seleccionar el grupo que contiene esta parte"><img src="assets/icons/arrow-up.svg" class="icon-sm icon-black" alt=""> Grupo padre</button>
+                                <button class="btn-pildora btn-secundario at-btn-sm" id="btnAtlasPartHide"><img src="assets/icons/eye.svg" class="icon-sm icon-black" alt=""> Ocultar</button>
+                                <button class="btn-pildora btn-secundario at-btn-sm" id="btnAtlasPartReset"><img src="assets/icons/undo.svg" class="icon-sm icon-black" alt=""> Restablecer</button>
+                            </div>
+                            <div id="atlasPartList" class="at-part-list"></div>
+                            <button class="btn-pildora btn-secundario at-btn-sm" id="btnAtlasResetAll" style="margin-top:6px;"><img src="assets/icons/trash.svg" class="icon-sm icon-black" alt=""> Deshacer todas las ediciones</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ PESTAÑA: OPTIMIZAR Y EXPORTAR ============ -->
+                <div class="at-pane" data-at-pane="export">
+                    <div class="split-workspace at-split">
+                        <div class="psych-panel at-panel">
+                            <h3 class="at-h3">Formato</h3>
+                            <label class="at-check at-radio-card"><input type="radio" name="atlasFormat" value="sparrow" checked>
+                                <span><b>Sparrow (PNG + XML)</b> + JSON del personaje<br><small class="at-muted">Para Psych Engine / V-Slice. Incluye tus ediciones.</small></span></label>
+                            <label class="at-check at-radio-card"><input type="radio" name="atlasFormat" value="raw" id="chkExportAtlasRaw">
+                                <span><b>Animate Atlas redimensionado</b> (PNG + 2 JSON)<br><small class="at-muted">Mismo formato de Animate, solo más ligero. Sin ediciones.</small></span></label>
+
+                            <div class="form-group" style="margin-top:8px;">
+                                <label>Nombre de exportación (sin extensión)</label>
+                                <input type="text" id="txtAtlasExportName" placeholder="ej: mi_personaje" class="inner-glass-box">
+                            </div>
+
+                            <h3 class="at-h3">Optimización</h3>
+                            <div class="at-grid2">
+                                <label class="at-field">Resolución
+                                    <select id="selAtlasResizeFactor" class="inner-glass-box">
                                         <option value="1">100% (Original)</option>
                                         <option value="0.9">90%</option>
                                         <option value="0.8">80%</option>
@@ -180,51 +294,54 @@
                                         <option value="0.25">25% (Cuarto)</option>
                                         <option value="custom">Personalizado...</option>
                                     </select>
-                                    <input type="number" id="inpAtlasResizeCustom" class="inner-glass-box"
-                                        style="width: 70px; display:none; padding:6px;" value="100" min="1" max="200"
-                                        title="Porcentaje">
-                                </div>
+                                </label>
+                                <label class="at-field" id="lblAtlasResizeCustom" style="display:none;">Porcentaje
+                                    <input type="number" id="inpAtlasResizeCustom" class="inner-glass-box" value="100" min="1" max="200">
+                                </label>
+                                <label class="at-field">Compresión PNG
+                                    <select id="selAtlasCompress" class="inner-glass-box">
+                                        <option value="lossless">Sin pérdida (idéntico)</option>
+                                        <option value="rec" selected>Recomendada (como el Compresor PNG)</option>
+                                        <option value="max">Máxima (más ligera)</option>
+                                    </select>
+                                </label>
+                                <label class="at-field">Separación entre sprites
+                                    <select id="selAtlasPadding" class="inner-glass-box">
+                                        <option value="0">0 px</option>
+                                        <option value="1">1 px</option>
+                                        <option value="2" selected>2 px</option>
+                                        <option value="4">4 px</option>
+                                    </select>
+                                </label>
                             </div>
-
-                            <hr style="border:0; border-top: 1px solid var(--glass-border); width: 100%;">
-
-                            <div id="atlasSparrowConfig" style="display:flex; flex-direction:column; gap:12px;">
-                                <label style="color:var(--text); font-size:0.85rem;"><input type="checkbox"
-                                        id="chkAtlasPng" checked style="accent-color:#ff3366; scale:1.2;"> Generar
-                                    Spritesheet Sparrow (.PNG)</label>
-                                <label style="color:var(--text); font-size:0.85rem;"><input type="checkbox"
-                                        id="chkAtlasXml" checked style="accent-color:#ff3366; scale:1.2;"> Exportar
-                                    Sparrow (.XML)</label>
-                                <label style="color:var(--text); font-size:0.85rem;"><input type="checkbox"
-                                        id="chkAtlasJson" checked style="accent-color:#ff3366; scale:1.2;"> Exportar
-                                    Personaje Psych (.JSON)</label>
+                            <div id="atlasSparrowConfig" class="at-col">
+                                <label class="at-check"><input type="checkbox" id="chkAtlasDedupe" checked> Reutilizar frames idénticos (menos peso)</label>
+                                <label class="at-check"><input type="checkbox" id="chkAtlasPng" checked> Exportar spritesheet (.PNG)</label>
+                                <label class="at-check"><input type="checkbox" id="chkAtlasXml" checked> Exportar Sparrow (.XML)</label>
+                                <label class="at-check"><input type="checkbox" id="chkAtlasJson" checked> Exportar personaje (.JSON)</label>
                             </div>
+                            <input type="checkbox" id="chkAtlasOpt" checked style="display:none;">
 
-                            <label style="color:var(--text); font-size:0.85rem;"><input type="checkbox" id="chkAtlasOpt"
-                                    checked style="accent-color:#ff3366; scale:1.2;"> Optimizar PNG (Comprimir tamaño en
-                                MB)</label>
+                            <button class="btn-pildora at-go" id="btnRunAtlas">
+                                <img src="assets/icons/bolt.svg" class="icon" alt=""> GENERAR Y DESCARGAR
+                            </button>
                         </div>
-                    </div>
 
-                    <button class="btn-pildora" id="btnRunAtlas"
-                        style="width:100%; margin-top: 20px; display:none; background: #ff3366; color:white; border:none;"
-                        onclick="ejecutarAtlasBaker()">
-                        <img src="https://cdn-icons-png.flaticon.com/128/11252/11252744.png" class="icon"
-                            alt="Procesar"> GENERAR Y DESCARGAR ARCHIVOS
-                    </button>
-                </div>
-
-                <div class="psych-panel" style="flex: 1; border-color: #ff3366;">
-                    <h3 style="color: var(--text); margin-top:0;">Visualizador de FlxAnimate</h3>
-                    <div style="display:flex; gap: 10px; margin-bottom: 10px;">
-                        <select id="atlasAnimSelect" onchange="updateAtlasPreviewCanvas()" class="inner-glass-box"
-                            style="flex:1; color: #ff3366; border: 1px solid var(--border); padding: 8px; border-radius: 6px; font-weight: bold; outline: none;"></select>
-                    </div>
-                    <div class="inner-glass-box" id="atlasPreviewBox"
-                        style="height: 250px; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative;">
-                        <span style="color:#555;">Esperando 3 archivos...</span>
-                        <canvas id="atlasPreviewCanvas"
-                            style="position:absolute; width:100%; height:100%; object-fit:contain; display:none;"></canvas>
+                        <div class="psych-panel at-panel">
+                            <h3 class="at-h3">Resultado</h3>
+                            <div class="at-stats" id="atlasStats">
+                                <div><span>Frames</span><b id="stAtFrames">—</b></div>
+                                <div><span>Únicos</span><b id="stAtUnique">—</b></div>
+                                <div><span>Hoja</span><b id="stAtSize">—</b></div>
+                                <div><span>Peso PNG</span><b id="stAtWeight">—</b></div>
+                            </div>
+                            <div class="inner-glass-box square-preview lg at-stage bg-checker" id="atlasSheetBox">
+                                <canvas id="atlasSheetCanvas"></canvas>
+                                <span class="at-muted" id="atlasSheetHint">Aquí verás la hoja generada.</span>
+                            </div>
+                            <div id="atlasResultInfo" class="at-muted at-small"></div>
+                            <button class="btn-pildora btn-secundario" id="btnAtlasDownloadAgain" style="display:none;"><img src="assets/icons/download.svg" class="icon icon-black" alt=""> Descargar de nuevo</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -240,24 +357,21 @@
                         Night Funkin'</b>. Esto es lo que puedes hacer aquí:</p>
 
                 <ul class="modal-list">
-                    <li><img src="https://cdn-icons-png.flaticon.com/128/10301/10301595.png" class="icon-sm">
+                    <li><img src="assets/icons/scan.svg" class="icon-sm">
                         <b>Escanear de Cero:</b> Sube un PNG en la web y fusionará, recortará las cajas de tus dibujos
                         automáticamente sin dejar fragmentos sin usar.
                     </li>
-                    <li><img src="https://cdn-icons-png.flaticon.com/512/1041/1041985.png" class="icon-sm">
+                    <li><img src="assets/icons/wrench.svg" class="icon-sm">
                         <b>Optimizador:</b> Sube tu XML y tu PNG. El sistema se encargará de darte una imagen más
                         optimizada con su XML modificado.
                     </li>
-                    <li><img src="https://cdn-icons-png.flaticon.com/512/126/126472.png" class="icon-sm"> <b>Laboratorio
+                    <li><img src="assets/icons/tune.svg" class="icon-sm"> <b>Laboratorio
                             de Offsets:</b> Ajusta posiciones, escala, duplica frames, renombra en masa y visualiza cómo
                         lucirá cada animación.</li>
-                    <li><img src="https://cdn-icons-png.flaticon.com/512/3135/3135692.png" class="icon-sm"> <b>Psych
-                            Live Editor:</b> Crea el archivo JSON de tu personaje alineando posiciones, barra de vida y
-                        la cámara en tiempo real.</li>
-                    <li><img src="https://cdn-icons-png.flaticon.com/512/8208/8208316.png" class="icon-sm"> <b
+                    <li><img src="assets/icons/compress.svg" class="icon-sm"> <b
                             style="color:#b57cff;">Compresor PNG Pro:</b> Sube tu imagen PNG y la herramienta bajará su
                         peso drásticamente conservando su resolución.</li>
-                    <li><img src="https://cdn-icons-png.flaticon.com/512/862/862700.png" class="icon-sm"> <b
+                    <li><img src="assets/icons/music.svg" class="icon-sm"> <b
                             style="color:#ffaa00;">Compresor Audio OGG:</b> Reduce el tamaño de tus voces e
                         instrumentales en segundos.</li>
                 </ul>
@@ -297,12 +411,12 @@
     <!-- MODAL HISTORIAL -->
     <div class="overlay-modal" id="historyModal" style="display:none;">
         <div class="modal-box">
-            <h2 class="modal-title"><img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png"
-                    style="width:30px; filter:brightness(0) invert(1);"> Sesión Anterior</h2>
+            <h2 class="modal-title"><img src="assets/icons/history.svg"
+                    style="width:30px; filter:brightness(0) invert(1);"> Historial de sesiones</h2>
             <div class="modal-body" id="historyModalContent">
             </div>
             <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
-                onclick="closeHistoryModal()">Cancelar</button>
+                onclick="closeHistoryModal()">Cerrar</button>
         </div>
     </div>
 
@@ -310,7 +424,7 @@
     <div class="overlay-modal" id="modalJsonWarning" style="display:none; z-index: 10001;">
         <div class="modal-box ia-box" style="max-width: 450px; text-align:center;">
             <div class="modal-header">
-                <h2><img src="https://cdn-icons-png.flaticon.com/128/1828/1828843.png" class="icon-lg"
+                <h2><img src="assets/icons/warning.svg" class="icon-lg"
                         style="margin-bottom:0;" alt="Warning"> Advertencia</h2>
             </div>
             <div class="modal-body" style="color:var(--text);">
@@ -332,7 +446,7 @@
     <!-- FAB WRAPPER: MODO OSCURO -->
     <div class="fab-wrap-dark">
         <button class="fab-btn darkmode-btn" onclick="toggleDarkMode()" title="Modo Oscuro/Claro">
-            <img src="https://cdn-icons-png.flaticon.com/128/11885/11885172.png" id="darkModeIcon"
+            <img src="assets/icons/moon.svg" id="darkModeIcon"
                 class="icon-sm icon-black" alt="Dark Mode">
         </button>
     </div>
@@ -341,14 +455,14 @@
     <div class="fab-wrap-history">
         <button class="fab-btn history-btn" onclick="showHistoryModal()" title="Historial / Autoguardado"
             style="background: rgba(255,170,0,0.6);">
-            <img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png" class="icon-sm icon-black" alt="History">
+            <img src="assets/icons/history.svg" class="icon-sm icon-black" alt="History">
         </button>
     </div>
 
     <!-- FAB WRAPPER: TEMA -->
     <div class="fab-wrap-theme">
         <button class="fab-btn theme-btn" onclick="toggleThemeMenu()" title="Cambiar Tema">
-            <img src="https://cdn-icons-png.flaticon.com/128/893/893322.png" class="icon-sm icon-black" alt="Theme">
+            <img src="assets/icons/palette.svg" class="icon-sm icon-black" alt="Theme">
         </button>
         <div class="fab-menu" id="fabThemeMenu">
             <button class="fab-item" onclick="changeTheme('cyberpunk'); toggleThemeMenu();">
@@ -363,9 +477,10 @@
         </div>
     </div>
 
-    <script src="js/history.js?v=2"></script>
-    <script src="js/main.js?v=2" defer></script>
-    <script src="js/atlas.js?v=2" defer></script>
+    <script src="js/history.js?v=20"></script>
+    <script src="js/main.js?v=20" defer></script>
+    <script src="js/png_optimizer.js?v=20" defer></script>
+    <script src="js/atlas.js?v=20" defer></script>
 
     <script>
         if ('serviceWorker' in navigator) {

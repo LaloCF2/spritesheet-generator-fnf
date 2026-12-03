@@ -6,11 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Generador GIF FNF'</title>
 
-    <link rel="stylesheet" href="css/themes.css?v=2">
-    <link rel="stylesheet" href="css/base.css?v=2">
-    <link rel="stylesheet" href="css/layout.css?v=2">
-    <link rel="stylesheet" href="css/components.css?v=2">
-    <link rel="stylesheet" href="css/windows.css?v=2">
+    <link rel="stylesheet" href="css/themes.css?v=20">
+    <link rel="stylesheet" href="css/base.css?v=20">
+    <link rel="stylesheet" href="css/components.css?v=20">
+    <link rel="stylesheet" href="css/windows.css?v=20">
+    <link rel="stylesheet" href="css/ui.css?v=20">
+    <script src="js/ui.js?v=20"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1a1a2e">
@@ -19,6 +20,8 @@
     <meta name="apple-mobile-web-app-title" content="SpriteGen FNF">
     <link rel="apple-touch-icon" href="logo-192.png">
 
+    <!-- gifenc for native transparent/clean GIF encoding -->
+    <script src="js/gifenc.js?v=20"></script>
     <!-- gifshot for synchronous GIF encoding -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gifshot/0.3.2/gifshot.min.js"></script>
 
@@ -92,7 +95,9 @@
             background-color: #a0a0a0;
             border: 2px dashed rgba(255, 255, 255, 0.2);
             border-radius: 8px;
-            min-height: 250px;
+            width: min(100%, 440px);
+            aspect-ratio: 1 / 1;
+            min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -103,7 +108,7 @@
 
         #previewGifImg {
             max-width: 100%;
-            max-height: 400px;
+            max-height: 100%;
             object-fit: contain;
         }
 
@@ -259,10 +264,10 @@
 
         <div class="window-nav">
             <button class="win-btn" onclick="window.location.href='index.html'"><img
-                    src="https://cdn-icons-png.flaticon.com/128/4675/4675164.png" class="icon" alt="Inicio">
+                    src="assets/icons/home.svg" class="icon" alt="Inicio">
                 Inicio</button>
             <button class="win-btn active"><img
-                    src="https://cdn-icons-png.flaticon.com/512/1210/1210214.png" class="icon" alt="GIF">
+                    src="assets/icons/film.svg" class="icon" alt="GIF">
                 Generador GIF</button>
         </div>
     </div>
@@ -271,7 +276,7 @@
         <div class="tool-window shadow-pop" style="animation-delay: 0.1s; max-width: 900px; margin: 0 auto; display:block;">
             <div class="window-header">
                 <div class="window-title">
-                    <img src="https://cdn-icons-png.flaticon.com/512/1210/1210214.png" class="icon" alt="GIF" style="filter:invert(1)"> Generador de GIF Animado
+                    <img src="assets/icons/film.svg" class="icon" alt="GIF" style="filter:invert(1)"> Generador de GIF Animado
                 </div>
             </div>
             
@@ -284,7 +289,7 @@
                     <div style="display:flex; gap:12px; flex-wrap:wrap;">
                         <input type="file" id="gifXmlUpload" class="hidden-file" accept="*/*" style="display:none;">
                         <button class="btn-pildora" style="flex:1 1 240px; padding: clamp(12px, 3vw, 18px); font-size: clamp(0.95rem, 2.5vw, 1.1rem); background: #b57cff; color: #000; border:none; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow: 0 4px 15px rgba(181, 124, 255, 0.4); box-sizing: border-box;" onclick="document.getElementById('gifXmlUpload').click();">
-                            <img src="https://cdn-icons-png.flaticon.com/128/136/136443.png" class="icon icon-black" alt="Upload"> 
+                            <img src="assets/icons/file-json.svg" class="icon icon-black" alt="Upload"> 
                             <div>
                                 <b>CARGAR ARCHIVO XML</b><br>
                                 <span style="font-size:0.8rem; opacity:0.8;">Contiene las coordenadas y nombres</span>
@@ -293,7 +298,7 @@
 
                         <input type="file" id="gifPngUpload" class="hidden-file" accept="*/*" style="display:none;">
                         <button class="btn-pildora" style="flex:1 1 240px; padding: clamp(12px, 3vw, 18px); font-size: clamp(0.95rem, 2.5vw, 1.1rem); background: #ffaa00; color: #000; border:none; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow: 0 4px 15px rgba(255, 170, 0, 0.4); box-sizing: border-box;" onclick="document.getElementById('gifPngUpload').click();">
-                            <img src="https://cdn-icons-png.flaticon.com/512/716/716784.png" class="icon icon-black" alt="Upload"> 
+                            <img src="assets/icons/upload.svg" class="icon icon-black" alt="Upload"> 
                             <div>
                                 <b>CARGAR IMAGEN PNG</b><br>
                                 <span style="font-size:0.8rem; opacity:0.8;">Soporta navegación sin límite (Android)</span>
@@ -424,19 +429,19 @@
 
                     <!-- SECUENCIADOR DE FRAMES -->
                     <div id="gifSequencer" style="display:none; margin-top:20px; margin-bottom:20px;">
-                        <label style="color:#fff; font-weight:bold; margin-bottom:10px; display:block;"><img src="https://cdn-icons-png.flaticon.com/128/833/833281.png" style="width:20px; filter:invert(1); vertical-align:middle;"> Secuenciador de Animación (Modificar Frames):</label>
+                        <label style="color:#fff; font-weight:bold; margin-bottom:10px; display:block;"><img src="assets/icons/images.svg" style="width:20px; filter:invert(1); vertical-align:middle;"> Secuenciador de Animación (Modificar Frames):</label>
                         <div id="gifSequencerTrack" style="display:flex; overflow-x:auto; background:rgba(0,0,0,0.4); padding:15px; border-radius:8px; gap:15px; min-height:120px; align-items:center;">
                             <!-- Se inyecta desde js -->
                         </div>
                     </div>
 
                     <button class="btn-pildora btn-primario" id="btnGenerarGif" style="width:100%; font-size:1.2rem; padding:15px; display:none;" onclick="generarGif()">
-                        <img src="https://cdn-icons-png.flaticon.com/512/1210/1210214.png" class="icon" style="filter:invert(1);">
+                        <img src="assets/icons/film.svg" class="icon" style="filter:invert(1);">
                         EXPORTAR COMO GIF
                     </button>
                     
                     <a id="btnDescargarGif" class="btn-pildora btn-secundario" style="width:100%; font-size:1.2rem; padding:15px; display:none; text-align:center; text-decoration:none; border-color:var(--accent-green); color:var(--accent-green);">
-                        <img src="https://cdn-icons-png.flaticon.com/512/1159/1159330.png" class="icon" style="filter:invert(50%) sepia(90%) saturate(1350%) hue-rotate(90deg) brightness(100%) contrast(100%);">
+                        <img src="assets/icons/zip.svg" class="icon" style="filter:invert(50%) sepia(90%) saturate(1350%) hue-rotate(90deg) brightness(100%) contrast(100%);">
                         Descargar GIF Generado
                     </a>
                 </div>
@@ -447,20 +452,20 @@
     <!-- MODAL HISTORIAL -->
     <div class="overlay-modal" id="historyModal" style="display:none;">
         <div class="modal-box">
-            <h2 class="modal-title"><img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png"
-                    style="width:30px; filter:brightness(0) invert(1);"> Sesión Anterior</h2>
+            <h2 class="modal-title"><img src="assets/icons/history.svg"
+                    style="width:30px; filter:brightness(0) invert(1);"> Historial de sesiones</h2>
             <div class="modal-body" id="historyModalContent">
                 <!-- Se inyecta desde js -->
             </div>
             <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
-                onclick="closeHistoryModal()">Cancelar</button>
+                onclick="closeHistoryModal()">Cerrar</button>
         </div>
     </div>
 
     <!-- Theme Modal -->
     <div class="overlay-modal" id="themeModal" style="display: none;">
         <div class="modal-content">
-            <h2 class="modal-title"><img src="https://cdn-icons-png.flaticon.com/128/893/893322.png"
+            <h2 class="modal-title"><img src="assets/icons/palette.svg"
                     style="width:30px; filter:brightness(0) invert(1);"> Personalizar Tema</h2>
             <div class="modal-body">
                 <p>Elige tu color de acento favorito:</p>
@@ -480,7 +485,7 @@
     <!-- FAB WRAPPER: MODO OSCURO -->
     <div class="fab-wrap-dark">
         <button class="fab-btn darkmode-btn" onclick="toggleDarkMode()" title="Modo Oscuro/Claro">
-            <img src="https://cdn-icons-png.flaticon.com/128/11885/11885172.png" id="darkModeIcon"
+            <img src="assets/icons/moon.svg" id="darkModeIcon"
                 class="icon-sm icon-black" alt="Dark Mode">
         </button>
     </div>
@@ -489,7 +494,7 @@
     <div class="fab-wrap-history">
         <button class="fab-btn history-btn" onclick="showHistoryModal()" title="Historial / Autoguardado"
             style="background: rgba(255,170,0,0.6);">
-            <img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png" class="icon-sm icon-black"
+            <img src="assets/icons/history.svg" class="icon-sm icon-black"
                 alt="History">
         </button>
     </div>
@@ -497,7 +502,7 @@
     <!-- FAB WRAPPER: TEMA -->
     <div class="fab-wrap-theme">
         <button class="fab-btn theme-btn" onclick="toggleThemeMenu()" title="Cambiar Tema">
-            <img src="https://cdn-icons-png.flaticon.com/128/893/893322.png" class="icon-sm icon-black" alt="Theme">
+            <img src="assets/icons/palette.svg" class="icon-sm icon-black" alt="Theme">
         </button>
         <div class="fab-menu" id="fabThemeMenu">
             <button class="fab-item" onclick="changeTheme('cyberpunk'); toggleThemeMenu();">
@@ -516,9 +521,9 @@
         <div class="modal-box modal-box-changelog"></div>
     </div>
 
-    <script src="js/history.js?v=2"></script>
-    <script src="js/main.js?v=2" defer></script>
-    <script src="js/generador_gif.js?v=2" defer></script>
+    <script src="js/history.js?v=20"></script>
+    <script src="js/main.js?v=20" defer></script>
+    <script src="js/generador_gif.js?v=20" defer></script>
     <script>window.addEventListener("DOMContentLoaded", () => { appMode = "GIF"; if (typeof toggleNavButtons === "function") toggleNavButtons(); if (typeof openWindow === "function") openWindow("win-gif"); setTimeout(()=>{ if(typeof seleccionarModo === "function") seleccionarModo("C"); }, 100); });</script>
 </body>
 </html>

@@ -6,11 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Generador GIF FNF'</title>
 
-    <link rel="stylesheet" href="css/themes.css?v=2">
-    <link rel="stylesheet" href="css/base.css?v=2">
-    <link rel="stylesheet" href="css/layout.css?v=2">
-    <link rel="stylesheet" href="css/components.css?v=2">
-    <link rel="stylesheet" href="css/windows.css?v=2">
+    <link rel="stylesheet" href="css/themes.css?v=20">
+    <link rel="stylesheet" href="css/base.css?v=20">
+    <link rel="stylesheet" href="css/components.css?v=20">
+    <link rel="stylesheet" href="css/windows.css?v=20">
+    <link rel="stylesheet" href="css/ui.css?v=20">
+    <script src="js/ui.js?v=20"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1a1a2e">
@@ -19,7 +20,8 @@
     <meta name="apple-mobile-web-app-title" content="SpriteGen FNF">
     <link rel="apple-touch-icon" href="logo-192.png">
 
-    <!-- gifshot for synchronous GIF encoding -->
+    <!-- Codificador GIF con soporte nativo de transparencia y eliminación de frames -->
+    <script src="js/gifenc.js?v=20"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gifshot/0.3.2/gifshot.min.js"></script>
 
     <style>
@@ -92,7 +94,9 @@
             background-color: #a0a0a0;
             border: 2px dashed rgba(255, 255, 255, 0.2);
             border-radius: 8px;
-            min-height: 250px;
+            width: min(100%, 440px);
+            aspect-ratio: 1 / 1;
+            min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -103,7 +107,7 @@
 
         #previewGifImg {
             max-width: 100%;
-            max-height: 400px;
+            max-height: 100%;
             object-fit: contain;
         }
 
@@ -259,10 +263,10 @@
 
         <div class="window-nav">
             <button class="win-btn" onclick="window.location.href='index.html'"><img
-                    src="https://cdn-icons-png.flaticon.com/128/4675/4675164.png" class="icon" alt="Inicio">
+                    src="assets/icons/home.svg" class="icon" alt="Inicio">
                 Inicio</button>
             <button class="win-btn active"><img
-                    src="https://cdn-icons-png.flaticon.com/512/1210/1210214.png" class="icon" alt="GIF">
+                    src="assets/icons/film.svg" class="icon" alt="GIF">
                 Generador GIF</button>
         </div>
     </div>
@@ -271,7 +275,7 @@
         <div class="tool-window shadow-pop" style="animation-delay: 0.1s; max-width: 900px; margin: 0 auto; display:block;">
             <div class="window-header">
                 <div class="window-title">
-                    <img src="https://cdn-icons-png.flaticon.com/512/1210/1210214.png" class="icon" alt="GIF" style="filter:invert(1)"> Generador de GIF Animado
+                    <img src="assets/icons/film.svg" class="icon" alt="GIF" style="filter:invert(1)"> Generador de GIF Animado
                 </div>
             </div>
             
@@ -282,7 +286,7 @@
                     <input type="file" id="gifPngUnicoUpload" class="hidden-file" accept="*/*" style="display:none;">
                     <button class="btn-pildora btn-secundario" id="btnCargarPngGif" style="flex:1; padding: 15px; font-size: 1rem;"
                         onclick="document.getElementById('gifPngUnicoUpload').click();">
-                        <img src="https://cdn-icons-png.flaticon.com/512/716/716784.png" class="icon" alt="Upload">
+                        <img src="assets/icons/upload.svg" class="icon" alt="Upload">
                         <span id="txtCargarPngGif">SELECCIONAR HOJA DE SPRITES PNG</span>
                     </button>
                 </div>
@@ -300,43 +304,43 @@
                     <div id="gifCropContainer" style="display:none; margin-bottom: 20px;">
                         
                         <h3 style="color:var(--text); font-size:0.9rem; margin: 10px 0 0 0; display:flex; align-items:center;"><img
-                                src="https://cdn-icons-png.flaticon.com/512/1041/1041985.png" class="icon" alt="Tools"> Herramientas
+                                src="assets/icons/wrench.svg" class="icon" alt="Tools"> Herramientas
                             para Editar</h3>
 
                         <div class="mode-toggle-bar">
                             <button class="mode-btn active" id="btnNavegarGif" onclick="setGlobalModeGif('VIEW')"><img
-                                    src="https://cdn-icons-png.flaticon.com/512/1004/1004077.png" class="icon icon-no-margin"
+                                    src="assets/icons/move.svg" class="icon icon-no-margin"
                                     style="margin-bottom:4px;" alt="Mover"> Modo Vista<br><small
                                     style="font-size:0.7rem;font-weight:normal;">1 dedo: Mover / 2 dedos: Zoom (+ -)</small></button>
                             <button class="mode-btn" id="btnEditarGif" onclick="setGlobalModeGif('EDIT')"><img
-                                    src="https://cdn-icons-png.flaticon.com/512/1827/1827933.png" class="icon icon-no-margin"
+                                    src="assets/icons/pencil.svg" class="icon icon-no-margin"
                                     style="margin-bottom:4px;" alt="Editar"> Modo Edición<br><small
                                     style="font-size:0.7rem;font-weight:normal;">Selecciona y ajusta a tu manera</small></button>
                         </div>
 
                         <div class="scan-manual-tools" id="manualToolsDivGif" style="opacity: 0.5; pointer-events: none;">
                             <button class="tool-btn active" id="btnToolSelectGif" onclick="setScanToolGif('SELECT')"><img
-                                    src="https://cdn-icons-png.flaticon.com/128/25/25643.png" class="icon" alt="Seleccionar">
+                                    src="assets/icons/cursor.svg" class="icon" alt="Seleccionar">
                                 Seleccionar</button>
                             <button class="tool-btn" id="btnToolDrawGif" onclick="setScanToolGif('DRAW')"><img
-                                    src="https://cdn-icons-png.flaticon.com/128/13738/13738992.png" class="icon" alt="Dibujar">
+                                    src="assets/icons/draw.svg" class="icon" alt="Dibujar">
                                 Dibujar Caja</button>
                             <button class="tool-btn" id="btnToolSnapGif" onclick="autoFitSelectedGif()"
                                 style="color: black; background: var(--accent-gold); border-color: white;"><img
-                                    src="https://cdn-icons-png.flaticon.com/128/2040/2040504.png" class="icon icon-black"
+                                    src="assets/icons/snap.svg" class="icon icon-black"
                                     alt="Snap"> Auto-Ajustar (Snap)</button>
                             <button class="tool-btn" id="btnToolDeleteGif" onclick="setScanToolGif('DELETE')" style="color: #ff4d88;"><img
-                                    src="https://cdn-icons-png.flaticon.com/512/484/484611.png" class="icon"
+                                    src="assets/icons/trash.svg" class="icon"
                                     style="filter: brightness(0) saturate(100%) invert(32%) sepia(97%) saturate(2250%) hue-rotate(327deg) brightness(101%) contrast(106%);"
                                     alt="Borrar"> Borrar</button>
                         </div>
 
                         <div class="panel-zoom">
                             <button class="btn-zoom" id="btnZoomOutGif"><img
-                                    src="https://cdn-icons-png.flaticon.com/128/2740/2740679.png" class="icon-sm" alt="-"></button>
+                                    src="assets/icons/minus.svg" class="icon-sm" alt="-"></button>
                             <span id="txtZoomGif" style="font-weight:bold; width: 60px; text-align: center;">100%</span>
                             <button class="btn-zoom" id="btnZoomInGif"><img
-                                    src="https://cdn-icons-png.flaticon.com/128/3303/3303893.png" class="icon-sm" alt="+"></button>
+                                    src="assets/icons/plus.svg" class="icon-sm" alt="+"></button>
 
                             <select id="bgScannerSelectGif" onchange="changeScannerBgGif(this.value)" class="inner-glass-box">
                                 <option value="bg-check-dark">Fondo Transparente Oscuro</option>
@@ -353,12 +357,12 @@
                         <div class="gif-canvas-actions-bar">
                             <button class="btn-pildora btn-secundario" id="btnClearScanGif"
                                 style="border-color:#990033; color:#ff4d88;" onclick="limpiarCajasGif()"><img
-                                    src="https://cdn-icons-png.flaticon.com/512/484/484611.png" class="icon"
+                                    src="assets/icons/trash.svg" class="icon"
                                     style="filter: brightness(0) saturate(100%) invert(32%) sepia(97%) saturate(2250%) hue-rotate(327deg) brightness(101%) contrast(106%);"
                                     alt="Limpiar"> Borrar Todo</button>
                             
                             <div id="lblContadorFramesGif" class="inner-glass-box" style="padding:10px 16px; font-weight:bold; font-size:0.9rem; color:var(--text); display:flex; align-items:center; gap:6px;">
-                                <img src="https://cdn-icons-png.flaticon.com/128/833/833281.png" class="icon-sm" alt="Frames">
+                                <img src="assets/icons/images.svg" class="icon-sm" alt="Frames">
                                 <span id="txtContadorFramesGif">0 Frames</span>
                             </div>
 
@@ -366,7 +370,7 @@
                                 style="flex:1; min-width:180px; background:#31b0d1; color:#000; border:none; font-weight:bold; padding:12px 20px; display:flex; align-items:center; justify-content:center; gap:8px;"
                                 onclick="extraerFramesGif()">
                                 <span>Continuar al Secuenciador</span>
-                                <img src="https://cdn-icons-png.flaticon.com/128/271/271228.png" style="width:16px;" alt="Next">
+                                <img src="assets/icons/chevron-right.svg" style="width:16px;" alt="Next">
                             </button>
                         </div>
                     </div>
@@ -484,22 +488,22 @@
 
                     <!-- SECUENCIADOR DE FRAMES -->
                     <div id="gifSequencer" style="display:none; margin-top:20px; margin-bottom:20px;">
-                        <label style="color:#fff; font-weight:bold; margin-bottom:10px; display:block;"><img src="https://cdn-icons-png.flaticon.com/128/833/833281.png" style="width:20px; filter:invert(1); vertical-align:middle;"> Secuenciador de Animación (Modificar Frames):</label>
+                        <label style="color:#fff; font-weight:bold; margin-bottom:10px; display:block;"><img src="assets/icons/images.svg" style="width:20px; filter:invert(1); vertical-align:middle;"> Secuenciador de Animación (Modificar Frames):</label>
                         <div id="gifSequencerTrack" style="display:flex; overflow-x:auto; background:rgba(0,0,0,0.4); padding:15px; border-radius:8px; gap:15px; min-height:120px; align-items:center;">
                             <!-- Se inyecta desde js -->
                         </div>
                         <button class="btn-pildora btn-secundario" id="btnVolverACortador" style="margin-top:15px; width:100%; display:none;" onclick="volverACortadorGif()">
-                            <img src="https://cdn-icons-png.flaticon.com/512/1827/1827933.png" class="icon" alt="Editar"> Reajustar Cajas / Agregar Más Frames en Escáner
+                            <img src="assets/icons/pencil.svg" class="icon" alt="Editar"> Reajustar Cajas / Agregar Más Frames en Escáner
                         </button>
                     </div>
 
                     <button class="btn-pildora btn-primario" id="btnGenerarGif" style="width:100%; font-size:1.2rem; padding:15px; display:none;" onclick="generarGif()">
-                        <img src="https://cdn-icons-png.flaticon.com/512/1210/1210214.png" class="icon" style="filter:invert(1);">
+                        <img src="assets/icons/film.svg" class="icon" style="filter:invert(1);">
                         EXPORTAR COMO GIF
                     </button>
                     
                     <a id="btnDescargarGif" class="btn-pildora btn-secundario" style="width:100%; font-size:1.2rem; padding:15px; display:none; text-align:center; text-decoration:none; border-color:var(--accent-green); color:var(--accent-green);">
-                        <img src="https://cdn-icons-png.flaticon.com/512/1159/1159330.png" class="icon" style="filter:invert(50%) sepia(90%) saturate(1350%) hue-rotate(90deg) brightness(100%) contrast(100%);">
+                        <img src="assets/icons/zip.svg" class="icon" style="filter:invert(50%) sepia(90%) saturate(1350%) hue-rotate(90deg) brightness(100%) contrast(100%);">
                         Descargar GIF Generado
                     </a>
                 </div>
@@ -510,20 +514,20 @@
     <!-- MODAL HISTORIAL -->
     <div class="overlay-modal" id="historyModal" style="display:none;">
         <div class="modal-box">
-            <h2 class="modal-title"><img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png"
-                    style="width:30px; filter:brightness(0) invert(1);"> Sesión Anterior</h2>
+            <h2 class="modal-title"><img src="assets/icons/history.svg"
+                    style="width:30px; filter:brightness(0) invert(1);"> Historial de sesiones</h2>
             <div class="modal-body" id="historyModalContent">
                 <!-- Se inyecta desde js -->
             </div>
             <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
-                onclick="closeHistoryModal()">Cancelar</button>
+                onclick="closeHistoryModal()">Cerrar</button>
         </div>
     </div>
 
     <!-- Theme Modal -->
     <div class="overlay-modal" id="themeModal" style="display: none;">
         <div class="modal-content">
-            <h2 class="modal-title"><img src="https://cdn-icons-png.flaticon.com/128/893/893322.png"
+            <h2 class="modal-title"><img src="assets/icons/palette.svg"
                     style="width:30px; filter:brightness(0) invert(1);"> Personalizar Tema</h2>
             <div class="modal-body">
                 <p>Elige tu color de acento favorito:</p>
@@ -543,7 +547,7 @@
     <!-- FAB WRAPPER: MODO OSCURO -->
     <div class="fab-wrap-dark">
         <button class="fab-btn darkmode-btn" onclick="toggleDarkMode()" title="Modo Oscuro/Claro">
-            <img src="https://cdn-icons-png.flaticon.com/128/11885/11885172.png" id="darkModeIcon"
+            <img src="assets/icons/moon.svg" id="darkModeIcon"
                 class="icon-sm icon-black" alt="Dark Mode">
         </button>
     </div>
@@ -552,7 +556,7 @@
     <div class="fab-wrap-history">
         <button class="fab-btn history-btn" onclick="showHistoryModal()" title="Historial / Autoguardado"
             style="background: rgba(255,170,0,0.6);">
-            <img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png" class="icon-sm icon-black"
+            <img src="assets/icons/history.svg" class="icon-sm icon-black"
                 alt="History">
         </button>
     </div>
@@ -560,7 +564,7 @@
     <!-- FAB WRAPPER: TEMA -->
     <div class="fab-wrap-theme">
         <button class="fab-btn theme-btn" onclick="toggleThemeMenu()" title="Cambiar Tema">
-            <img src="https://cdn-icons-png.flaticon.com/128/893/893322.png" class="icon-sm icon-black" alt="Theme">
+            <img src="assets/icons/palette.svg" class="icon-sm icon-black" alt="Theme">
         </button>
         <div class="fab-menu" id="fabThemeMenu">
             <button class="fab-item" onclick="changeTheme('cyberpunk'); toggleThemeMenu();">
@@ -579,9 +583,9 @@
         <div class="modal-box modal-box-changelog"></div>
     </div>
 
-    <script src="js/history.js?v=2"></script>
-    <script src="js/main.js?v=2" defer></script>
-    <script src="js/generador_gif.js?v=2" defer></script>
+    <script src="js/history.js?v=20"></script>
+    <script src="js/main.js?v=20" defer></script>
+    <script src="js/generador_gif.js?v=20" defer></script>
     <script>window.addEventListener("DOMContentLoaded", () => { appMode = "GIF"; if (typeof toggleNavButtons === "function") toggleNavButtons(); if (typeof openWindow === "function") openWindow("win-gif"); setTimeout(()=>{ if(typeof seleccionarModo === "function") seleccionarModo("B"); }, 100); });</script>
 </body>
 </html>

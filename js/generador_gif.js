@@ -200,6 +200,7 @@ function renderizarFramesSueltos() {
         cOrig.height = maxHeight;
         let ctxOrig = cOrig.getContext('2d');
         ctxOrig.drawImage(img, dx, dy);
+        cOrig._srcIdx = i;
         window.framesCanvasOriginales.push(cOrig);
         
         let c = document.createElement('canvas');
@@ -247,10 +248,12 @@ let cropDragAction = null;
 function changeScannerBgGif(bgClass) {
     let wrapper = document.getElementById('cropCanvasWrapper');
     if (wrapper) wrapper.className = 'canvas-wrapper ' + bgClass;
+    if (typeof actualizarTouchCrop === 'function') actualizarTouchCrop();
 }
 
 function setGlobalModeGif(mode) {
     cropMode = mode;
+    if (typeof actualizarTouchCrop === 'function') actualizarTouchCrop();
     let btnN = document.getElementById('btnNavegarGif');
     let btnE = document.getElementById('btnEditarGif');
     let toolDiv = document.getElementById('manualToolsDivGif');
@@ -304,31 +307,44 @@ function actualizarCSSCrop() {
     dibujarGifCrop();
 }
 
-document.getElementById('btnZoomInGif')?.addEventListener('click', () => {
-    let oldZoom = cropZoom; 
-    cropZoom = Math.round((cropZoom + 0.1) * 10) / 10; 
-    if (cropZoom > 4.0) cropZoom = 4.0;
-    let wrapper = document.getElementById('cropCanvasWrapper');
-    if (!wrapper) return;
-    let rect = wrapper.getBoundingClientRect(); 
-    let cx = rect.width / 2; let cy = rect.height / 2;
-    cropPanX = cx - (cx - cropPanX) * (cropZoom / oldZoom); 
-    cropPanY = cy - (cy - cropPanY) * (cropZoom / oldZoom); 
-    actualizarCSSCrop();
-});
+const CROP_ZOOM_MIN = 0.05, CROP_ZOOM_MAX = 8.0;
 
-document.getElementById('btnZoomOutGif')?.addEventListener('click', () => {
-    let oldZoom = cropZoom; 
-    cropZoom = Math.round((cropZoom - 0.1) * 10) / 10; 
-    if (cropZoom < 0.1) cropZoom = 0.1;
+// Zoom anclado en un punto del visor (px relativos al wrapper)
+function zoomCropEn(nuevoZoom, cx, cy) {
     let wrapper = document.getElementById('cropCanvasWrapper');
     if (!wrapper) return;
-    let rect = wrapper.getBoundingClientRect(); 
-    let cx = rect.width / 2; let cy = rect.height / 2;
-    cropPanX = cx - (cx - cropPanX) * (cropZoom / oldZoom); 
-    cropPanY = cy - (cy - cropPanY) * (cropZoom / oldZoom); 
+    if (cx === undefined) { let r = wrapper.getBoundingClientRect(); cx = r.width / 2; cy = r.height / 2; }
+    let oldZoom = cropZoom;
+    cropZoom = Math.max(CROP_ZOOM_MIN, Math.min(CROP_ZOOM_MAX, nuevoZoom));
+    cropPanX = cx - (cx - cropPanX) * (cropZoom / oldZoom);
+    cropPanY = cy - (cy - cropPanY) * (cropZoom / oldZoom);
     actualizarCSSCrop();
-});
+}
+
+document.getElementById('btnZoomInGif')?.addEventListener('click', () => zoomCropEn(cropZoom * 1.2));
+document.getElementById('btnZoomOutGif')?.addEventListener('click', () => zoomCropEn(cropZoom / 1.2));
+
+// Táctil: en modo Navegar un dedo desplaza la página; dos dedos mueven/zoom la imagen
+function actualizarTouchCrop() {
+    let wrapper = document.getElementById('cropCanvasWrapper');
+    if (wrapper) wrapper.classList.toggle('touch-scroll', cropMode !== 'EDIT');
+}
+document.addEventListener('DOMContentLoaded', actualizarTouchCrop);
+
+// Deshace la acción a medias del primer dedo cuando entra un segundo
+function cancelarArrastreCrop() {
+    if (cropIsDragging && cropDragAction) {
+        let b = gifCajas[selectedBoxIndex];
+        if (b) {
+            if (cropDragAction.type === 'DRAW') { gifCajas.splice(selectedBoxIndex, 1); selectedBoxIndex = -1; actualizarContadorFramesGif(); }
+            else if (cropDragAction.origX !== undefined) {
+                b.x = cropDragAction.origX; b.y = cropDragAction.origY;
+                if (cropDragAction.origW !== undefined) { b.w = cropDragAction.origW; b.h = cropDragAction.origH; }
+            }
+        }
+    }
+    cropIsDragging = false; cropDragAction = null; dibujarGifCrop();
+}
 
 async function iniciarModoB() {
     document.getElementById('gifWorkspace').style.display = 'flex';
@@ -596,15 +612,16 @@ function renderizarFramesModoB() {
         if (caja.h > maxHeight) maxHeight = caja.h;
     });
     
-    gifCajas.forEach(caja => {
+    gifCajas.forEach((caja, idxCaja) => {
         let dx = (maxWidth - caja.w) / 2;
         let dy = (maxHeight - caja.h) / 2;
-        
+
         let cOrig = document.createElement('canvas');
         cOrig.width = maxWidth;
         cOrig.height = maxHeight;
         let ctxOrig = cOrig.getContext('2d');
         ctxOrig.drawImage(imgSpritesheet, caja.x, caja.y, caja.w, caja.h, dx, dy, caja.w, caja.h);
+        cOrig._srcIdx = idxCaja;
         window.framesCanvasOriginales.push(cOrig);
         
         let c = document.createElement('canvas');
@@ -702,7 +719,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!imgSpritesheet) return;
         wrapper.setPointerCapture(e.pointerId);
         cropActivePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-        
+        if (Object.keys(cropActivePointers).length >= 2) { cancelarArrastreCrop(); return; }
+
         if (cropMode === 'EDIT') {
             let p = getRealCropPos(e);
             if (cropTool === 'DELETE') {
@@ -755,38 +773,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
     wrapper.addEventListener('pointermove', (e) => {
         if (!cropActivePointers[e.pointerId]) return;
+        let keys = Object.keys(cropActivePointers);
+        if (keys.length >= 2) {
+            // Dos dedos (cualquier modo): zoom proporcional + desplazamiento con el punto medio
+            let otherId = keys.find(k => k != e.pointerId);
+            let prev = cropActivePointers[e.pointerId], other = cropActivePointers[otherId];
+            let oldDist = Math.max(1, Math.hypot(prev.x - other.x, prev.y - other.y));
+            let ocx = (prev.x + other.x) / 2, ocy = (prev.y + other.y) / 2;
+            cropActivePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+            let newDist = Math.max(1, Math.hypot(e.clientX - other.x, e.clientY - other.y));
+            let ncx = (e.clientX + other.x) / 2, ncy = (e.clientY + other.y) / 2;
+            let rect = wrapper.getBoundingClientRect();
+            let oldZoom = cropZoom;
+            cropZoom = Math.max(CROP_ZOOM_MIN, Math.min(CROP_ZOOM_MAX, cropZoom * (newDist / oldDist)));
+            let k = cropZoom / oldZoom;
+            cropPanX = (ncx - rect.left) - ((ocx - rect.left) - cropPanX) * k;
+            cropPanY = (ncy - rect.top) - ((ocy - rect.top) - cropPanY) * k;
+            actualizarCSSCrop();
+            return;
+        }
         if (cropMode === 'VIEW') {
-            let keys = Object.keys(cropActivePointers);
-            if (keys.length === 1) {
-                let dx = e.clientX - cropActivePointers[e.pointerId].x;
-                let dy = e.clientY - cropActivePointers[e.pointerId].y;
-                cropPanX += dx;
-                cropPanY += dy;
-                cropActivePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-                actualizarCSSCrop();
-            } else if (keys.length === 2) {
-                let id1 = keys[0], id2 = keys[1];
-                let p1 = cropActivePointers[id1], p2 = cropActivePointers[id2];
-                let movingId = e.pointerId;
-                let otherId = (movingId == id1) ? id2 : id1;
-                let pOther = cropActivePointers[otherId];
-                let oldDist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-                let cx = (p1.x + p2.x) / 2;
-                let cy = (p1.y + p2.y) / 2;
-                cropActivePointers[movingId] = { x: e.clientX, y: e.clientY };
-                let newDist = Math.hypot(cropActivePointers[movingId].x - pOther.x, cropActivePointers[movingId].y - pOther.y);
-                let oldZoom = cropZoom;
-                let delta = (newDist - oldDist) * 0.005;
-                cropZoom += delta;
-                if (cropZoom < 0.1) cropZoom = 0.1;
-                if (cropZoom > 4.0) cropZoom = 4.0;
-                let rect = wrapper.getBoundingClientRect();
-                let pinchX = cx - rect.left;
-                let pinchY = cy - rect.top;
-                cropPanX = pinchX - (pinchX - cropPanX) * (cropZoom / oldZoom);
-                cropPanY = pinchY - (pinchY - cropPanY) * (cropZoom / oldZoom);
-                actualizarCSSCrop();
-            }
+            // Con el dedo, un toque deja desplazar la página; con ratón se arrastra la imagen
+            if (e.pointerType === 'touch') { cropActivePointers[e.pointerId] = { x: e.clientX, y: e.clientY }; return; }
+            let dx = e.clientX - cropActivePointers[e.pointerId].x;
+            let dy = e.clientY - cropActivePointers[e.pointerId].y;
+            cropPanX += dx;
+            cropPanY += dy;
+            cropActivePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+            actualizarCSSCrop();
         } else if (cropMode === 'EDIT' && cropIsDragging && cropDragAction) {
             let p = getRealCropPos(e);
             let b = gifCajas[selectedBoxIndex];
@@ -834,19 +848,11 @@ document.addEventListener('DOMContentLoaded', () => {
     wrapper.addEventListener('pointercancel', removeCropPointer);
 
     wrapper.addEventListener('wheel', (e) => {
+        if (!imgSpritesheet) return;
         e.preventDefault();
-        let oldZoom = cropZoom;
-        if (e.deltaY < 0) cropZoom *= 1.1;
-        else cropZoom /= 1.1;
-        if (cropZoom < 0.1) cropZoom = 0.1;
-        if (cropZoom > 4.0) cropZoom = 4.0;
-        
         let rect = wrapper.getBoundingClientRect();
-        let cx = e.clientX - rect.left;
-        let cy = e.clientY - rect.top;
-        cropPanX = cx - (cx - cropPanX) * (cropZoom / oldZoom);
-        cropPanY = cy - (cy - cropPanY) * (cropZoom / oldZoom);
-        actualizarCSSCrop();
+        let factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+        zoomCropEn(cropZoom * factor, e.clientX - rect.left, e.clientY - rect.top);
     }, { passive: false });
 });
 
@@ -1008,6 +1014,13 @@ function regenerarFramesSegunModo() {
         btnDown.style.display = 'none';
     }
 
+    // Se repinta desde los frames originales: así se conservan los frames duplicados o borrados en el secuenciador
+    let origs = window.framesCanvasOriginales || [];
+    if (origs.length && origs.length === (window.framesPreRenderizados || []).length) {
+        pintarFramesDesdeOriginales();
+        return;
+    }
+
     // Modo A: Archivos sueltos
     if (window.archivosSueltosCargados && window.archivosSueltosCargados.length > 0) {
         renderizarFramesSueltos();
@@ -1015,17 +1028,38 @@ function regenerarFramesSegunModo() {
     }
 
     // Modo B: Solo PNG
-    if (typeof modoActual !== 'undefined' && modoActual === 'B' && window.gifCajas && window.gifCajas.length > 0 && window.imgSpritesheet) {
+    if (modoActual === 'B' && gifCajas.length > 0 && imgSpritesheet) {
         renderizarFramesModoB();
         return;
     }
 
     // Modo C: XML + PNG
     let selectXml = document.getElementById('selectAnimacionXML');
-    if (selectXml && selectXml.value && window.animacionesDisponibles && window.animacionesDisponibles[selectXml.value]) {
+    if (selectXml && selectXml.value && animacionesDisponibles[selectXml.value]) {
         actualizarVistaPrevia();
         return;
     }
+}
+
+// Frames finales (con el fondo elegido) a partir de los originales transparentes, en el orden del secuenciador
+function pintarFramesDesdeOriginales() {
+    let origs = window.framesCanvasOriginales || [];
+    window.framesPreRenderizados = origs.map(cOrig => {
+        let c = document.createElement('canvas');
+        c.width = cOrig.width;
+        c.height = cOrig.height;
+        let ctx = c.getContext('2d');
+        if (window.gifBgMode === 'color') {
+            ctx.fillStyle = window.gifBgColor;
+            ctx.fillRect(0, 0, c.width, c.height);
+        }
+        ctx.drawImage(cOrig, 0, 0);
+        return c.toDataURL('image/png');
+    });
+    let txt = document.getElementById('txtFrameCount');
+    if (txt) txt.textContent = `${window.framesPreRenderizados.length} Frames`;
+    renderizarSecuenciadorGif();
+    actualizarBPM();
 }
 
 function obtenerBpmActual() {
@@ -1209,14 +1243,16 @@ async function actualizarVistaPrevia() {
     
     for (let i=0; i<frames.length; i++) {
         let f = frames[i];
-        let dx = Math.abs(f.frameX);
-        let dy = Math.abs(f.frameY);
+        // Sparrow: frameX/frameY negativos = el recorte va desplazado dentro del frame completo
+        let dx = -f.frameX;
+        let dy = -f.frameY;
         
         let cOrig = document.createElement('canvas');
         cOrig.width = maxWidth;
         cOrig.height = maxHeight;
         let ctxOrig = cOrig.getContext('2d');
         ctxOrig.drawImage(imgSpritesheet, f.x, f.y, f.width, f.height, dx, dy, f.width, f.height);
+        cOrig._srcIdx = i;
         window.framesCanvasOriginales.push(cOrig);
         
         let c = document.createElement('canvas');
@@ -1377,142 +1413,201 @@ function calcularDelaysPorFrame(duracionTotalSecs, numFrames) {
     return delays;
 }
 
-function prepararFramesCromaParaGifshot(cromaKeyHex) {
-    let framesCroma = [];
-    if (window.framesCanvasOriginales && window.framesCanvasOriginales.length === window.framesPreRenderizados.length) {
-        for (let i = 0; i < window.framesCanvasOriginales.length; i++) {
-            let orig = window.framesCanvasOriginales[i];
-            let c = document.createElement('canvas');
-            c.width = orig.width;
-            c.height = orig.height;
-            let ctx = c.getContext('2d');
-            ctx.fillStyle = cromaKeyHex;
-            ctx.fillRect(0, 0, c.width, c.height);
-            ctx.drawImage(orig, 0, 0);
-            framesCroma.push(c.toDataURL('image/png'));
-        }
-        return framesCroma;
+async function generarGif() {
+    if (!window.framesPreRenderizados || window.framesPreRenderizados.length === 0) {
+        alert("⚠️ No hay frames disponibles para generar la animación.");
+        return;
     }
-    
-    for (let i = 0; i < window.framesPreRenderizados.length; i++) {
-        let dataUrl = window.framesPreRenderizados[i];
-        let img = new Image();
-        img.src = dataUrl;
-        let c = document.createElement('canvas');
-        c.width = img.naturalWidth || img.width || 300;
-        c.height = img.naturalHeight || img.height || 300;
-        let ctx = c.getContext('2d');
-        ctx.fillStyle = cromaKeyHex;
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.drawImage(img, 0, 0);
-        framesCroma.push(c.toDataURL('image/png'));
-    }
-    return framesCroma;
-}
-
-function ajustarDelaysEnGifDataUrl(dataUrl, frameDelaysCentisecs, esTransparente, cromaRgb) {
-    try {
-        let base64 = dataUrl.split(',')[1];
-        let binary = atob(base64);
-        let bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-        }
-        
-        // Si es transparente, buscar el índice del color croma en la Tabla Global de Colores (GCT)
-        let transparentColorIndex = 0;
-        if (esTransparente && cromaRgb && bytes.length > 13) {
-            let packed = bytes[10];
-            let hasGct = (packed & 0x80) !== 0;
-            if (hasGct) {
-                let colorCount = 1 << ((packed & 0x07) + 1);
-                let bestDist = Infinity;
-                for (let c = 0; c < colorCount; c++) {
-                    let offset = 13 + c * 3;
-                    if (offset + 2 < bytes.length) {
-                        let r = bytes[offset];
-                        let g = bytes[offset + 1];
-                        let b = bytes[offset + 2];
-                        let dist = Math.abs(r - cromaRgb[0]) + Math.abs(g - cromaRgb[1]) + Math.abs(b - cromaRgb[2]);
-                        if (dist < bestDist) {
-                            bestDist = dist;
-                            transparentColorIndex = c;
-                        }
-                    }
-                }
-            }
-        }
-        
-        let frameIdx = 0;
-        for (let i = 0; i < bytes.length - 8; i++) {
-            // Cabecera de Graphic Control Extension (GCE): 0x21, 0xF9, 0x04 y terminator 0x00
-            if (bytes[i] === 0x21 && bytes[i + 1] === 0xF9 && bytes[i + 2] === 0x04 && bytes[i + 7] === 0x00) {
-                // Byte 3: Packed fields: (disposal << 2) | (transparent_flag)
-                if (esTransparente) {
-                    bytes[i + 3] = (2 << 2) | 1; // disposal = 2 (restore to background), transparency = 1
-                    bytes[i + 6] = transparentColorIndex; // transparent color index
-                } else {
-                    bytes[i + 3] = (2 << 2); // disposal = 2, no transparency
-                }
-                
-                if (frameIdx < frameDelaysCentisecs.length) {
-                    let delay = Math.max(1, Math.round(frameDelaysCentisecs[frameIdx]));
-                    bytes[i + 4] = delay & 0xFF;        // Delay LSB
-                    bytes[i + 5] = (delay >> 8) & 0xFF; // Delay MSB
-                    frameIdx++;
-                }
-            }
-        }
-        
-        let nuevoBinary = '';
-        let chunkSize = 8192;
-        for (let i = 0; i < bytes.length; i += chunkSize) {
-            let chunk = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
-            nuevoBinary += String.fromCharCode.apply(null, chunk);
-        }
-        return 'data:image/gif;base64,' + btoa(nuevoBinary);
-    } catch(err) {
-        console.warn("No se pudo parchear los delays o fondo del GIF, usando salida directa:", err);
-        return dataUrl;
-    }
-}
-
-function generarGif() {
-    if(!window.framesPreRenderizados || window.framesPreRenderizados.length === 0) return;
     
     let duracionCicloMs = calcularDuracionCicloMs();
     let numFrames = window.framesPreRenderizados.length;
     let duracionTotalSecs = duracionCicloMs / 1000;
-    let intervalSecs = duracionTotalSecs / numFrames;
+    let delaysCentisecs = calcularDelaysPorFrame(duracionTotalSecs, numFrames);
     
-    mostrarCargaGlobal("Codificando la animación al BPM y fondo seleccionados...<br><span style='color:var(--accent-pink); font-size: 0.8rem;'>⚠️ Tu pantalla se congelará un momento, es normal.</span>");
+    mostrarCargaGlobal("Codificando la animación GIF al tempo musical BPM...");
     
-    let esTransparente = (window.gifBgMode === 'transparent');
-    let cromaKeyHex = '#00fe0b';
-    let cromaRgb = [0, 254, 11];
-    let framesParaCodificar = window.framesPreRenderizados;
+    // Permitir que el modal de carga se muestre en el DOM antes del proceso
+    await new Promise(r => setTimeout(r, 60));
     
-    if (esTransparente) {
-        framesParaCodificar = prepararFramesCromaParaGifshot(cromaKeyHex);
-    }
-    
-    setTimeout(() => {
+    try {
+        // Obtener los canvases originales de los frames
+        let frameCanvases = [];
+        if (window.framesCanvasOriginales && window.framesCanvasOriginales.length === window.framesPreRenderizados.length) {
+            frameCanvases = window.framesCanvasOriginales;
+        } else {
+            // Fallback: reconstruir desde los dataURLs de framesPreRenderizados
+            for (let i = 0; i < window.framesPreRenderizados.length; i++) {
+                let img = new Image();
+                await new Promise((res) => {
+                    img.onload = res;
+                    img.onerror = res;
+                    img.src = window.framesPreRenderizados[i];
+                });
+                let c = document.createElement('canvas');
+                c.width = img.naturalWidth || img.width || 300;
+                c.height = img.naturalHeight || img.height || 300;
+                let ctx = c.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                frameCanvases.push(c);
+            }
+        }
+        
+        let gifWidth = 0;
+        let gifHeight = 0;
+        for (let i = 0; i < frameCanvases.length; i++) {
+            if (frameCanvases[i].width > gifWidth) gifWidth = frameCanvases[i].width;
+            if (frameCanvases[i].height > gifHeight) gifHeight = frameCanvases[i].height;
+        }
+        if (gifWidth <= 0) gifWidth = 300;
+        if (gifHeight <= 0) gifHeight = 300;
+        
+        let esTransparente = (window.gifBgMode === 'transparent');
+        let colorFondo = window.gifBgColor || '#1a1a2e';
+        
+        let EncoderConstructor = window.GIFEncoder || (window.gifenc && window.gifenc.GIFEncoder);
+        let quantizeFn = window.quantize || (window.gifenc && window.gifenc.quantize);
+        let applyPaletteFn = window.applyPalette || (window.gifenc && window.gifenc.applyPalette);
+        
+        if (EncoderConstructor && quantizeFn && applyPaletteFn) {
+            let encoder = EncoderConstructor();
+            let frameCanvas = document.createElement('canvas');
+            frameCanvas.width = gifWidth;
+            frameCanvas.height = gifHeight;
+            let ctx = frameCanvas.getContext('2d', { willReadFrequently: true });
+            
+            for (let i = 0; i < frameCanvases.length; i++) {
+                let orig = frameCanvases[i];
+                let ox = Math.round((gifWidth - orig.width) / 2);
+                let oy = Math.round((gifHeight - orig.height) / 2);
+                let delayMs = (delaysCentisecs[i] || 10) * 10;
+                
+                if (esTransparente) {
+                    ctx.clearRect(0, 0, gifWidth, gifHeight);
+                    ctx.drawImage(orig, ox, oy);
+                    let imgData = ctx.getImageData(0, 0, gifWidth, gifHeight);
+                    let rgba = imgData.data;
+                    
+                    // Umbral binario para transparencia nativa limpia sin halos ni artefactos
+                    for (let p = 0; p < rgba.length; p += 4) {
+                        if (rgba[p + 3] < 128) {
+                            rgba[p] = 0;
+                            rgba[p + 1] = 0;
+                            rgba[p + 2] = 0;
+                            rgba[p + 3] = 0;
+                        } else {
+                            rgba[p + 3] = 255;
+                        }
+                    }
+                    
+                    let palette = quantizeFn(rgba, 256, {
+                        format: 'rgba4444',
+                        oneBitAlpha: 0,
+                        clearAlpha: true
+                    });
+                    
+                    // Garantizar que el índice 0 de la paleta sea el color transparente [0,0,0,0]
+                    let transIdx = palette.findIndex(c => c.length >= 4 && c[3] === 0);
+                    if (transIdx === -1) {
+                        palette.unshift([0, 0, 0, 0]);
+                        if (palette.length > 256) palette.pop();
+                        transIdx = 0;
+                    } else if (transIdx !== 0) {
+                        let tmp = palette[0];
+                        palette[0] = palette[transIdx];
+                        palette[transIdx] = tmp;
+                        transIdx = 0;
+                    }
+                    
+                    let index = applyPaletteFn(rgba, palette, 'rgba4444');
+                    
+                    encoder.writeFrame(index, gifWidth, gifHeight, {
+                        palette: palette,
+                        transparent: true,
+                        transparentIndex: 0,
+                        delay: delayMs,
+                        dispose: 2 // Restore to background: elimina cualquier residuo de frame previo
+                    });
+                } else {
+                    // Modo Color Sólido
+                    ctx.fillStyle = colorFondo;
+                    ctx.fillRect(0, 0, gifWidth, gifHeight);
+                    ctx.drawImage(orig, ox, oy);
+                    
+                    let imgData = ctx.getImageData(0, 0, gifWidth, gifHeight);
+                    let rgba = imgData.data;
+                    
+                    for (let p = 3; p < rgba.length; p += 4) {
+                        rgba[p] = 255;
+                    }
+                    
+                    let palette = quantizeFn(rgba, 256, {
+                        format: 'rgb565'
+                    });
+                    
+                    let index = applyPaletteFn(rgba, palette, 'rgb565');
+                    
+                    encoder.writeFrame(index, gifWidth, gifHeight, {
+                        palette: palette,
+                        transparent: false,
+                        delay: delayMs,
+                        dispose: 2 // Restore to background: evita acumulación o congelamiento de frames
+                    });
+                }
+            }
+            
+            encoder.finish();
+            let bytes = encoder.bytesView();
+            let blob = new Blob([bytes], { type: 'image/gif' });
+            if (window.ultimoGifBlobUrl) {
+                URL.revokeObjectURL(window.ultimoGifBlobUrl);
+            }
+            let gifFinalUrl = URL.createObjectURL(blob);
+            window.ultimoGifBlobUrl = gifFinalUrl;
+            
+            ocultarCargaGlobal();
+            
+            let previewImg = document.getElementById('previewGifImg');
+            if (previewImg) previewImg.src = gifFinalUrl;
+            if (animRafId) cancelAnimationFrame(animRafId);
+            if (animTimer) clearInterval(animTimer);
+            
+            let btnDown = document.getElementById('btnDescargarGif');
+            btnDown.href = gifFinalUrl;
+            let nombreAnim = (document.getElementById('selectAnimacionXML')?.value) || 'animacion_bpm';
+            btnDown.download = nombreAnim + ".gif";
+            
+            document.getElementById('btnGenerarGif').style.display = 'none';
+            btnDown.style.display = 'block';
+            return;
+        }
+        
+        // Fallback a gifshot si gifenc no estuviese cargado
+        console.warn("gifenc no disponible, usando fallback gifshot");
+        let framesDataUrls = [];
+        for (let i = 0; i < frameCanvases.length; i++) {
+            let c = document.createElement('canvas');
+            c.width = gifWidth;
+            c.height = gifHeight;
+            let cctx = c.getContext('2d');
+            if (!esTransparente) {
+                cctx.fillStyle = colorFondo;
+                cctx.fillRect(0, 0, gifWidth, gifHeight);
+            }
+            cctx.drawImage(frameCanvases[i], (gifWidth - frameCanvases[i].width) / 2, (gifHeight - frameCanvases[i].height) / 2);
+            framesDataUrls.push(c.toDataURL('image/png'));
+        }
+        
         gifshot.createGIF({
-            images: framesParaCodificar,
-            gifWidth: document.getElementById('previewGifImg').naturalWidth || 300,
-            gifHeight: document.getElementById('previewGifImg').naturalHeight || 300,
-            interval: intervalSecs,
+            images: framesDataUrls,
+            gifWidth: gifWidth,
+            gifHeight: gifHeight,
+            interval: duracionTotalSecs / numFrames,
             numFrames: numFrames,
             sampleInterval: 10
         }, function(obj) {
             ocultarCargaGlobal();
-            if(!obj.error) {
-                let image = obj.image;
-                
-                // Parchear delays exactos y canal de transparencia en los metadatos del GIF
-                let delaysCentisecs = calcularDelaysPorFrame(duracionTotalSecs, numFrames);
-                let gifFinal = ajustarDelaysEnGifDataUrl(image, delaysCentisecs, esTransparente, cromaRgb);
-                
+            if (!obj.error) {
+                let gifFinal = obj.image;
                 document.getElementById('previewGifImg').src = gifFinal;
                 if (animRafId) cancelAnimationFrame(animRafId);
                 if (animTimer) clearInterval(animTimer);
@@ -1528,5 +1623,69 @@ function generarGif() {
                 alert("❌ Hubo un error al generar el GIF.");
             }
         });
-    }, 300);
+    } catch(err) {
+        console.error("Error en generarGif:", err);
+        ocultarCargaGlobal();
+        alert("❌ Error al procesar los frames del GIF: " + err.message);
+    }
 }
+
+// ==========================================
+// HISTORIAL: además de los archivos y ajustes (BPM...), se guardan las cajas marcadas,
+// la animación elegida, el ritmo, el fondo y el orden del secuenciador (frames duplicados o borrados).
+// ==========================================
+window.HistoryAdapter = {
+    captureExtra: function () {
+        const crop = document.getElementById('gifCropContainer');
+        const sel = document.getElementById('selectAnimacionXML');
+        return {
+            modo: modoActual,
+            cajas: modoActual === 'B' ? gifCajas.map(c => ({ ...c })) : null,
+            extraido: modoActual === 'B' && (window.framesPreRenderizados || []).length > 0 && crop && crop.style.display === 'none',
+            anim: sel ? sel.value : null,
+            seq: (window.framesCanvasOriginales || []).map(c => c._srcIdx),
+            beats: window.beatsPorCiclo,
+            bgMode: window.gifBgMode,
+            bgColor: window.gifBgColor
+        };
+    },
+    restoreExtra: async function (x) {
+        if (!x) return;
+        if (x.modo === 'B' && Array.isArray(x.cajas) && imgSpritesheet) {
+            gifCajas = x.cajas;
+            selectedBoxIndex = -1;
+            actualizarContadorFramesGif();
+            dibujarGifCrop();
+            if (x.extraido && gifCajas.length) renderizarFramesModoB();
+        }
+        const sel = document.getElementById('selectAnimacionXML');
+        if (sel && x.anim && sel.value !== x.anim && [...sel.options].some(o => o.value === x.anim)) {
+            sel.value = x.anim;
+            await actualizarVistaPrevia();
+        }
+        if (x.beats !== undefined) {
+            const btn = [...document.querySelectorAll('.btn-rhythm')].find(b => {
+                const m = /cambiarModoRitmo\(\s*['"]?([\w.]+)['"]?/.exec(b.getAttribute('onclick') || '');
+                return m && String(m[1]) === String(x.beats);
+            });
+            cambiarModoRitmo(x.beats, btn || null);
+        }
+        if (x.bgMode === 'color') {
+            seleccionarModoFondoGif('color');
+            if (x.bgColor) cambiarColorFondoGif(x.bgColor);
+        } else if (x.bgMode) {
+            seleccionarModoFondoGif(x.bgMode);
+        }
+        // Orden del secuenciador
+        const base = (window.framesCanvasOriginales || []).slice();
+        if (Array.isArray(x.seq) && x.seq.length && base.length) {
+            const porIdx = new Map(base.map(c => [c._srcIdx, c]));
+            const nuevo = x.seq.map(i => porIdx.get(i)).filter(Boolean);
+            const igual = nuevo.length === base.length && nuevo.every((c, i) => c === base[i]);
+            if (nuevo.length && !igual) {
+                window.framesCanvasOriginales = nuevo;
+                pintarFramesDesdeOriginales();
+            }
+        }
+    }
+};

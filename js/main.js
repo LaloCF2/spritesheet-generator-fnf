@@ -1,7 +1,7 @@
 // ==========================================
 // NÚCLEO GLOBAL, VARIABLES Y FUNCIONES
 // ==========================================
-const CURRENT_VERSION = '1.5.2';
+const CURRENT_VERSION = '1.6.0';
 
 window.showChangelog = function (onlyLatest = false) {
     let modChangelog = document.getElementById('changelogModal');
@@ -27,7 +27,7 @@ window.showChangelog = function (onlyLatest = false) {
 
     if (typeof CHANGELOG_DATA === 'undefined') {
         let script = document.createElement('script');
-        script.src = 'js/changelog.js?v=' + CURRENT_VERSION;
+        script.src = 'js/changelog.js?v=' + CURRENT_VERSION + '-r3';
         script.onload = () => window.showChangelog(onlyLatest);
         document.head.appendChild(script);
         return;
@@ -37,7 +37,7 @@ window.showChangelog = function (onlyLatest = false) {
     let html = `
         <div style="display:flex; justify-content:space-between; align-items:center; width:100%; border-bottom:1px solid rgba(255,215,0,0.25); padding-bottom:10px; margin-bottom:12px; flex-shrink:0;">
             <h2 class="modal-title" style="color: var(--accent-gold); margin:0; font-size: clamp(1.15rem, 3.5vw, 1.45rem); display:flex; align-items:center; gap:10px;">
-                <img src="https://cdn-icons-png.flaticon.com/128/3067/3067425.png" style="width:28px; height:28px; filter:invert(1);" alt="Changelog"> 
+                <img src="assets/icons/sparkles.svg" style="width:28px; height:28px; filter:invert(1);" alt="Changelog"> 
                 Historial de Versiones
             </h2>
             <button onclick="closeChangelogModal()" style="background:none; border:none; color:#aaa; font-size:1.8rem; cursor:pointer; line-height:1; padding:0 4px; transition:0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#aaa'" title="Cerrar">&times;</button>
@@ -99,7 +99,7 @@ window.onload = () => {
         changelogFab.className = 'fab-wrap-changelog';
         changelogFab.innerHTML = `
             <button class="fab-btn changelog-btn" onclick="window.showChangelog(false)" title="Novedades y Cambios" style="background: rgba(0,229,255,0.6);">
-                <img src="https://cdn-icons-png.flaticon.com/128/3067/3067425.png" class="icon-sm icon-black" alt="Novedades">
+                <img src="assets/icons/sparkles.svg" class="icon-sm icon-black" alt="Novedades">
             </button>
         `;
         document.body.appendChild(changelogFab);
@@ -125,7 +125,7 @@ function checkMobileData() {
     let modalHTML = `
     <div id="dataWarningModal" style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.85); z-index:99999; display:flex; justify-content:center; align-items:center;">
         <div style="background:var(--bg-glass, rgba(30,30,30,0.9)); border:1px solid #ffaa00; border-radius:15px; padding:30px; text-align:center; max-width:90%; width:400px; box-shadow:0 0 20px rgba(255,170,0,0.4); backdrop-filter:blur(10px);">
-            <img src="https://cdn-icons-png.flaticon.com/128/833/833446.png" style="width:60px; margin-bottom:15px; filter: invert(0.8) sepia(1) saturate(5) hue-rotate(360deg);">
+            <img src="assets/icons/signal.svg" style="width:60px; margin-bottom:15px; filter: invert(0.8) sepia(1) saturate(5) hue-rotate(360deg);">
             <h2 style="color:#ffaa00; margin-bottom:15px;">Aviso de Datos Móviles</h2>
             <p style="color:var(--text, #fff); font-size:0.9rem; line-height:1.4; margin-bottom:20px;">
                 Parece que estás usando una conexión de datos móviles. Esta aplicación procesa imágenes y herramientas que pueden consumir tu plan de datos.<br><br>¿Deseas continuar?
@@ -182,7 +182,16 @@ function toggleDarkMode() {
     document.body.classList.toggle('dark-mode');
     const isDark = document.body.classList.contains('dark-mode');
     localStorage.setItem('iasprite_darkmode', isDark);
+    syncDarkModeIcon();
 }
+
+function syncDarkModeIcon() {
+    const icon = document.getElementById('darkModeIcon');
+    if (!icon) return;
+    const isDark = document.body.classList.contains('dark-mode');
+    icon.src = isDark ? 'assets/icons/sun.svg' : 'assets/icons/moon.svg';
+}
+document.addEventListener('DOMContentLoaded', syncDarkModeIcon);
 
 function togglePresetDropdown() {
     let dropdown = document.getElementById('presetDropdown');
@@ -468,6 +477,9 @@ window.validateAndProcessFile = async function (inputElem, expectedType, callbac
     } else if (expectedType === 'audio') {
         expectedDesc = ".OGG o .MP3 (Audio)";
         isCorrectFormat = ['ogg', 'mp3', 'wav'].includes(ext);
+    } else if (expectedType === 'astc') {
+        expectedDesc = ".ASTC (Textura Comprimida)";
+        isCorrectFormat = (ext === 'astc');
     }
 
     if (!isCorrectFormat) {
@@ -645,6 +657,45 @@ window.validateAndProcessFile = async function (inputElem, expectedType, callbac
             if (callbacks.onError) callbacks.onError('sintaxis_corrupto', err.message);
             return false;
         }
+    } else if (expectedType === 'astc') {
+        try {
+            let buffer = await file.arrayBuffer();
+            let bytes = new Uint8Array(buffer);
+            if (bytes.length < 16) {
+                throw new Error("El archivo tiene menos de 16 bytes y no cuenta con la cabecera ASTC estándar.");
+            }
+            if (bytes[0] !== 0x13 || bytes[1] !== 0xAB || bytes[2] !== 0xA1 || bytes[3] !== 0x5C) {
+                throw new Error("Firma mágica inválida (debe iniciar con 0x13 0xAB 0xA1 0x5C). El archivo no es una textura ASTC estándar.");
+            }
+            let header = null;
+            if (window.ASTCEngine && typeof window.ASTCEngine.parseHeader === 'function') {
+                header = window.ASTCEngine.parseHeader(bytes);
+            } else {
+                let bx = bytes[4], by = bytes[5];
+                let w = bytes[7] | (bytes[8] << 8) | (bytes[9] << 16);
+                let h = bytes[10] | (bytes[11] << 8) | (bytes[12] << 16);
+                header = { blockX: bx, blockY: by, width: w, height: h };
+            }
+            if (!header || header.width <= 0 || header.height <= 0) {
+                throw new Error("Dimensiones de textura inválidas en la cabecera ASTC (0x0 píxeles).");
+            }
+            window.setImportButtonState(btn, 'success', { fileName: fileName });
+            window.mostrarLogImportacion({ tipo: 'exito', archivo: file });
+            if (callbacks.onSuccess) callbacks.onSuccess(file, { bytes, header });
+            return true;
+        } catch (err) {
+            window.setImportButtonState(btn, 'error');
+            window.mostrarLogImportacion({
+                tipo: 'sintaxis_corrupto',
+                titulo: 'ARCHIVO ASTC CORRUPTO O INVÁLIDO',
+                esperado: expectedDesc,
+                archivo: file,
+                detalle: `[ASTC DECODE ERROR]: ${err.message}`
+            });
+            inputElem.value = "";
+            if (callbacks.onError) callbacks.onError('sintaxis_corrupto', err.message);
+            return false;
+        }
     }
 };
 
@@ -653,7 +704,7 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 var appMode = 'HOME'; var imgOriginal = new Image(); var nombreArchivo = "spritesheet.png";
-var spritesDetectados = []; var psychAnimations = []; var indexEditando = null;
+var spritesDetectados = []; var indexEditando = null;
 
 let zoomActual = 1.0; let panX = 0, panY = 0; let globalMode = 'VIEW';
 
@@ -661,15 +712,11 @@ const scanWrapper = document.getElementById('scanWrapper');
 const canvas = document.getElementById('canvasSprites'); const ctx = canvas?.getContext('2d');
 const canvasPreview = document.getElementById('canvasPreview'); const ctxPreview = canvasPreview?.getContext('2d');
 const canvasLoopPlayer = document.getElementById('canvasLoopPlayer'); const ctxLoopPlayer = canvasLoopPlayer?.getContext('2d');
-const canvasPsychLive = document.getElementById('canvasPsychLive'); const ctxPsychLive = canvasPsychLive?.getContext('2d');
 
 const timelineContainer = document.getElementById('timelineContainer');
 const selectAnimFilter = document.getElementById('selectAnimFilter');
-const p_animPrefix = document.getElementById('p_animPrefix');
-const psychAnimList = document.getElementById('psychAnimList');
 
 let playActive = true; let playInterval = null; let currentLoopFrameIdx = 0; let fpsActual = 24;
-let psychLiveActiveAnimIdx = -1; let psychLiveFrameIdx = 0; let psychLiveInterval = null;
 
 document.getElementById('sliderCorte')?.addEventListener('input', (e) => { let v = document.getElementById('valCorte'); if (v) v.textContent = e.target.value; });
 document.getElementById('sliderUnion')?.addEventListener('input', (e) => { let v = document.getElementById('valUnion'); if (v) v.textContent = e.target.value; });
@@ -694,7 +741,6 @@ window.duplicateFrame = function (idx) {
     if (typeof renderTimelineSecuenciador === 'function') renderTimelineSecuenciador();
     if (typeof dibujarContornos === 'function') dibujarContornos();
     if (typeof actualizarDropdownFiltros === 'function') actualizarDropdownFiltros();
-    if (typeof actualizarDropdownPsych === 'function') actualizarDropdownPsych();
 };
 
 window.duplicarActualAfinador = function () {
@@ -704,25 +750,23 @@ window.duplicarActualAfinador = function () {
 };
 
 async function openWindow(winId) {
-    mostrarCargaGlobal("Cargando seccin...");
+    mostrarCargaGlobal("Cargando sección...");
     await pensar(50); // Creador de Blur
 
     document.querySelectorAll('.window-content').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.win-btn').forEach(btn => btn.classList.remove('active'));
 
     let win = document.getElementById(winId);
     if (win) win.classList.add('active');
 
-    let nHome = document.getElementById('navHome'); if (nHome && winId === 'win-home') nHome.classList.add('active');
-    let nEsc = document.getElementById('navEscaner'); if (nEsc && winId === 'win-escaner') nEsc.classList.add('active');
-    let nOrd = document.getElementById('navOrden'); if (nOrd && winId === 'win-orden') nOrd.classList.add('active');
-    let nAfin = document.getElementById('navAfinador'); if (nAfin && winId === 'win-afinador') nAfin.classList.add('active');
-    let nPsych = document.getElementById('navPsych'); if (nPsych && winId === 'win-psych') nPsych.classList.add('active');
-    let nComp = document.getElementById('navCompresor'); if (nComp && winId === 'win-compresor') nComp.classList.add('active');
+    // Solo los botones que abren ventanas cambian de estado; el de la página actual (sin openWindow) se respeta
+    document.querySelectorAll('.win-btn[onclick*="openWindow"]').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('onclick') || '').includes(`'${winId}'`));
+    });
+    let nHome = document.getElementById('navHome');
+    if (nHome) nHome.classList.toggle('active', winId === 'win-home');
 
     if (winId === 'win-afinador' && typeof renderizarPreviewTiempoReal === 'function') { renderizarPreviewTiempoReal(); updatePlayerInterval(); }
     if (winId === 'win-orden' && typeof renderTimelineSecuenciador === 'function') { renderTimelineSecuenciador(); }
-    if (winId === 'win-psych' && typeof startPsychLiveLoop === 'function') { startPsychLiveLoop(); }
     if (winId === 'win-escaner' && typeof actualizarCSSCamera === 'function') { actualizarCSSCamera(); dibujarContornos(); }
 
     setTimeout(() => { ocultarCargaGlobal(); }, 200);
@@ -732,24 +776,16 @@ function toggleNavButtons() {
     let nScan = document.getElementById('navEscaner'); if (nScan) nScan.style.display = (appMode === 'SCAN') ? 'flex' : 'none';
     let nOrd = document.getElementById('navOrden'); if (nOrd) nOrd.style.display = (appMode === 'SCAN' || appMode === 'EDIT') ? 'flex' : 'none';
     let nAfin = document.getElementById('navAfinador'); if (nAfin) nAfin.style.display = (appMode === 'SCAN' || appMode === 'EDIT') ? 'flex' : 'none';
-    let nPsych = document.getElementById('navPsych'); if (nPsych) nPsych.style.display = (appMode === 'PSYCH') ? 'flex' : 'none';
     let nComp = document.getElementById('navCompresor'); if (nComp) nComp.style.display = (appMode === 'COMPRESS') ? 'flex' : 'none';
     let nAud = document.getElementById('navAudio'); if (nAud) nAud.style.display = (appMode === 'AUDIO') ? 'flex' : 'none';
     let nAtl = document.getElementById('navAtlas'); if (nAtl) nAtl.style.display = (appMode === 'ATLAS') ? 'flex' : 'none';
 
     let nPack = document.getElementById('navPack'); if (nPack) nPack.style.display = (appMode === 'EDIT' || appMode === 'SCAN') ? 'flex' : 'none';
-    let nExp = document.getElementById('navExport'); if (nExp) nExp.style.display = (appMode === 'EDIT' || appMode === 'SCAN' || appMode === 'PSYCH') ? 'flex' : 'none';
+    let nExp = document.getElementById('navExport'); if (nExp) nExp.style.display = (appMode === 'EDIT' || appMode === 'SCAN') ? 'flex' : 'none';
 
-    if (appMode === 'PSYCH') {
-        if (nExp) {
-            nExp.innerHTML = '<img src="https://cdn-icons-png.flaticon.com/512/136/136443.png" class="icon" alt="JSON"> Generar JSON';
-            nExp.style.background = 'linear-gradient(135deg, #558800, #224400)';
-        }
-    } else {
-        if (nExp) {
-            nExp.innerHTML = '<img src="https://cdn-icons-png.flaticon.com/512/2874/2874091.png" class="icon" alt="XML"> Solo Guardar XML';
-            nExp.style.background = 'linear-gradient(135deg, #008888, #005555)';
-        }
+    if (nExp) {
+        nExp.innerHTML = '<img src="assets/icons/download.svg" class="icon" alt="XML"> Solo Guardar XML';
+        nExp.style.background = 'linear-gradient(135deg, #008888, #005555)';
     }
 }
 
@@ -776,6 +812,10 @@ function loadMainImage(file, callback) {
     if (!file) return; mostrarCargaGlobal("Cargando imagen PNG..."); nombreArchivo = file.name;
     window.lastResizeFactor = 1.0;
     window.totalResizeFactor = 1.0;
+    window.atlasFrame0Original = null;
+    window.spritesOriginales = null;
+    window.imgBaseOptimizador = null;
+    window.resolucionOriginal = null;
     const reader = new FileReader();
     reader.onload = (event) => {
         imgOriginal = new Image();
@@ -818,7 +858,7 @@ document.getElementById('imageInputScan')?.addEventListener('change', async (e) 
     });
 });
 
-let tI2 = null, tX2 = null, tI3 = null, tX3 = null;
+let tI2 = null, tX2 = null;
 
 document.getElementById('modImage')?.addEventListener('change', async (e) => {
     await window.validateAndProcessFile(e.target, 'png', {
@@ -844,32 +884,8 @@ document.getElementById('modXML')?.addEventListener('change', async (e) => {
     });
 });
 
-document.getElementById('psychImage')?.addEventListener('change', async (e) => {
-    await window.validateAndProcessFile(e.target, 'png', {
-        onSuccess: (file, img) => {
-            tI3 = file;
-            checkDual('PSYCH');
-        },
-        onError: () => {
-            tI3 = null;
-        }
-    });
-});
-
-document.getElementById('psychXML')?.addEventListener('change', async (e) => {
-    await window.validateAndProcessFile(e.target, 'xml', {
-        onSuccess: (file, data) => {
-            tX3 = file;
-            checkDual('PSYCH');
-        },
-        onError: () => {
-            tX3 = null;
-        }
-    });
-});
-
 function checkDual(mode) {
-    let imgF = mode === 'EDIT' ? tI2 : tI3; let xmlF = mode === 'EDIT' ? tX2 : tX3;
+    let imgF = tI2; let xmlF = tX2;
     if (imgF && xmlF) {
         appMode = mode; toggleNavButtons();
         loadMainImage(imgF, () => { let reader = new FileReader(); reader.onload = (e) => { parseSparrowXML(e.target.result); finalizarCargaGeneral(mode); }; reader.readAsText(xmlF); });
@@ -890,75 +906,97 @@ function parseSparrowXML(xmlString) {
             frameX: parseInt(st.getAttribute("frameX")) || 0, frameY: parseInt(st.getAttribute("frameY")) || 0,
             frameWidth: fw, frameHeight: fh,
             origFrameWidth: fw, origFrameHeight: fh,
-            angle: st.getAttribute("rotated") === "true" ? 90 : 0
+            angle: st.getAttribute("rotated") === "true" ? 90 : 0,
+            _id: i
         });
     }
+    // Psych Engine toma el PRIMER frame del XML como centro del personaje y como caja que sigue la cámara:
+    // se guarda el original para compensar el JSON aunque luego se reduzca o se reordene el atlas.
+    let s0 = spritesDetectados[0];
+    window.atlasFrame0Original = s0 ? { name: s0.name, fw: s0.frameWidth, fh: s0.frameHeight } : null;
+    window.spritesOriginales = spritesDetectados.map(s => ({ ...s }));
+    window.imgBaseOptimizador = null;
+    window.resolucionOriginal = (imgOriginal && imgOriginal.width) ? { w: imgOriginal.width, h: imgOriginal.height } : null;
 }
 
 function finalizarCargaGeneral(mode) {
     if ((mode === 'SCAN' || mode === 'EDIT') && typeof dibujarContornos === 'function') dibujarContornos();
     if (typeof actualizarDropdownFiltros === 'function') actualizarDropdownFiltros();
-    if (typeof actualizarDropdownPsych === 'function') actualizarDropdownPsych();
     if (typeof actualizarLabelResolucion === 'function') actualizarLabelResolucion();
-    if (mode !== 'PSYCH' && typeof renderTimelineSecuenciador === 'function') renderTimelineSecuenciador();
+    if (typeof renderTimelineSecuenciador === 'function') renderTimelineSecuenciador();
     currentLoopFrameIdx = 0;
     if (typeof updatePlayerInterval === 'function') updatePlayerInterval();
     if (spritesDetectados.length > 0 && typeof seleccionarFrameAfinador === 'function') seleccionarFrameAfinador(0);
     ocultarCargaGlobal();
     if (mode === 'EDIT') openWindow('win-orden');
-    if (mode === 'PSYCH') openWindow('win-psych');
 
     if (typeof window.autoSaveHistory === 'function') window.autoSaveHistory();
 }
 
 window.addEventListener('dragover', (e) => {
     e.preventDefault();
-    document.getElementById('dragOverlay').classList.add('active');
+    document.getElementById('dragOverlay')?.classList.add('active');
 });
 
 window.addEventListener('dragleave', (e) => {
     e.preventDefault();
     if (e.clientX === 0 || e.clientY === 0) {
-        document.getElementById('dragOverlay').classList.remove('active');
+        document.getElementById('dragOverlay')?.classList.remove('active');
     }
 });
 
 window.addEventListener('drop', (e) => {
     e.preventDefault();
-    document.getElementById('dragOverlay').classList.remove('active');
-
-    if (e.dataTransfer.files.length > 0) {
-        Array.from(e.dataTransfer.files).forEach(file => {
-            let ext = file.name.split('.').pop().toLowerCase();
-
-            if (ext === 'png' || ext === 'jpg' || ext === 'jpeg') {
-                if (appMode === 'COMPRESS') {
-                    const dt = new DataTransfer(); dt.items.add(file);
-                    document.getElementById('imgCompresorUpload').files = dt.files;
-                    document.getElementById('imgCompresorUpload').dispatchEvent(new Event('change'));
-                } else if (appMode === 'EDIT') {
-                    tI2 = file; checkDual('EDIT');
-                } else if (appMode === 'PSYCH') {
-                    tI3 = file; checkDual('PSYCH');
-                } else {
-                    loadMainImage(file, () => { document.getElementById('btnProcesar').style.display = 'flex'; });
-                }
-            } else if (ext === 'xml') {
-                if (appMode === 'PSYCH') {
-                    tX3 = file; checkDual('PSYCH');
-                } else {
-                    tX2 = file; checkDual('EDIT');
-                }
-            } else if (ext === 'ogg' || ext === 'mp3') {
-                const dt = new DataTransfer(); dt.items.add(file);
-                document.getElementById('audioUpload').files = dt.files;
-                document.getElementById('audioUpload').dispatchEvent(new Event('change'));
-            } else if (ext === 'json') {
-                if (typeof handleAtlasFileDrop === 'function') handleAtlasFileDrop(file);
-            }
-        });
-    }
+    document.getElementById('dragOverlay')?.classList.remove('active');
+    if (window.dropHandledByPage) return;
+    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if (!files.length) return;
+    soltarArchivos(files);
 });
+
+// Lleva cada archivo soltado al botón de subida que le corresponde en la herramienta abierta
+// (pasa por la misma validación que al elegirlo a mano).
+function soltarArchivos(files) {
+    const ext = (f) => (f.name.includes('.') ? f.name.split('.').pop().toLowerCase() : '');
+    const esImg = (f) => ['png', 'jpg', 'jpeg', 'webp'].includes(ext(f));
+    const pagina = (location.pathname.split('/').pop() || 'index.html').replace(/\.html?$/i, '');
+    const meter = (id, lista) => {
+        const inp = document.getElementById(id);
+        if (!inp || !lista.length) return false;
+        const dt = new DataTransfer();
+        (inp.multiple ? lista : lista.slice(0, 1)).forEach(f => dt.items.add(f));
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+    };
+    const de = (tipo) => files.filter(f => (tipo === 'img' ? esImg(f) : ext(f) === tipo));
+    let usado = false;
+
+    if (pagina === 'audio') {
+        const audios = files.filter(f => ['ogg', 'mp3', 'wav', 'zip'].includes(ext(f)));
+        if (audios.length && typeof audioAgregarArchivos === 'function') { audioAgregarArchivos(audios); usado = true; }
+    } else if (pagina === 'compresor') {
+        usado = meter('imgCompresorUpload', de('png').concat(de('img')));
+    } else if (pagina === 'escaner') {
+        usado = meter('imageInputScan', de('png')) | meter('jsonUpdateUpload', de('json'));
+    } else if (pagina === 'optimizador') {
+        // Primero la imagen y el XML; el JSON después, cuando ya hay frames
+        usado = meter('modImage', de('png')) | meter('modXML', de('xml'));
+        if (de('json').length) { setTimeout(() => meter('jsonUpdateUpload', de('json')), usado ? 1500 : 0); usado = true; }
+    } else if (pagina === 'gif_sueltas') {
+        usado = meter('gifSueltasUpload', de('img'));
+    } else if (pagina === 'gif_png') {
+        usado = meter('gifPngUnicoUpload', de('img'));
+    } else if (pagina === 'gif_xml') {
+        usado = meter('gifXmlUpload', de('xml')) | meter('gifPngUpload', de('png'));
+    } else if (typeof handleAtlasFileDrop === 'function') {
+        files.forEach(f => handleAtlasFileDrop(f));
+        usado = true;
+    }
+    if (!usado && window.UI) {
+        window.UI.toast(pagina === 'index' ? 'Primero abre una herramienta y luego suelta tus archivos en ella.' : 'Esta herramienta no usa ese tipo de archivo.', 'warn');
+    }
+}
 
 // ==========================================
 //  IMÁGENES
@@ -996,6 +1034,9 @@ window.addEventListener('drop', (e) => {
         if (img.closest('.img-lazy-wrap')) return;
         if (img.closest('#globalLoader')) return;
         if (img.closest('.timeline-item')) return;
+        if (!img.parentNode || img.closest('.img-lazy-wrap')) return;   // ya quitada del DOM o ya envuelta
+        const src = img.getAttribute('src');
+        if (!src || src === '#') return;   // sin imagen todavía (se llena después): no dejar un spinner eterno
         if (img.naturalWidth > 0 && img.complete) {
             img.classList.add('img-loaded');
             return;

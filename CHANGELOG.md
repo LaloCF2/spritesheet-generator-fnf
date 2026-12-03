@@ -1,6 +1,91 @@
 # Spritesheet Generator FNF - Historial de Versiones
 
-## Versión 1.5.2 (Actual)
+## Versión 1.6.0 (Actual)
+- **[NUEVO] Conversor Animate Atlas renovado:**
+  - Sube todo junto (`.zip`, `Animation.json`, uno o varios `spritemap.json` + `.png` y el JSON del personaje) o por separado. Lee los formatos comprimido y largo de Adobe Animate, sprites rotados, varias hojas de sprites, máscaras y efectos de color (tinte, brillo, alfa).
+  - **Pestaña Animaciones:** lista de animaciones (por etiquetas, símbolos o las del JSON de Psych / V-Slice) con vista previa, reproducir, deslizador de frames, papel cebolla y fondos.
+  - **Pestaña Editor (estilo Estudio ASTC):** mueve la animación completa o **cada parte del personaje** (en toda la animación o en todas), ocúltalas, súbelas de capa o restáuralas. Arrastre con el dedo o el ratón, flechas del teclado, zoom con dos dedos o la rueda.
+  - **Pestaña Exportar:** Sparrow (PNG + XML, con JSON de Psych o V-Slice ajustado) o Atlas original reescalado. Reducción de resolución, frames repetidos eliminados, empaquetado compacto y **compresión PNG del Optimizador** (sin pérdida / recomendada / máxima), con estadísticas de frames, peso y tamaño.
+- **[CORRECCIÓN] Historial ("Continuar sesión") en todas las herramientas:** ahora guarda y restaura de verdad el trabajo de cada herramienta (archivos, ajustes y ediciones): Optimizador, Escáner de Cero, Compresor PNG, Compresor OGG, Conversor Atlas, Creador de GIF y sus herramientas, y las 4 del Estudio ASTC.
+- **[CORRECCIÓN] Compresor OGG - BPM:** nuevo detector de BPM (flujo espectral + autocorrelación y afinado contra toda la canción, con alternativas mitad/doble) que muestra el BPM correcto de cada canción.
+- **[MEJORA] Vistas previas cuadradas:** los recuadros de imagen del Escáner de Cero, Compresor PNG, Conversor Atlas, Creador de GIF y Estudio ASTC ahora son cuadrados.
+- **[MEJORA] Deslizar y gestos más suaves:** desplazamiento más fluido en celulares (menos efectos pesados en pantallas táctiles), las vistas previas ya no bloquean el desplazamiento de la página y se añadió zoom con dos dedos y con la rueda en el Escáner, el recorte del GIF y ASTC → PNG.
+- **[MEJORA] Iconos propios:** todos los botones usan iconos guardados en el proyecto (`assets/icons/`), sin depender de internet; el botón de modo oscuro cambia entre sol y luna.
+- **[MEJORA] Estudio ASTC (detalles):**
+  - Compresor ASTC: los 4 preajustes (6×6, 8×8, 10×10, 12×12) funcionan, al abrir una textura no propone un bloque más pesado que el que ya tiene y el cálculo de peso avisa cuando el resultado pesaría más.
+  - ASTC → PNG: visor cuadrado con zoom hacia el punto señalado, botón "Ajustar", arrastrar para moverse y doble clic para ajustar.
+- **[NUEVO] Funciona sin internet:** después de la primera visita la web se guarda en el navegador y abre sin conexión, sin quedarse en versiones viejas.
+- **[ELIMINADO] Psych Character Builder (BETA):** se quitó la herramienta.
+- **[NUEVO] Estudio de Texturas ASTC (Móviles / Android):**
+  - **1. Optimizador ASTC + XML:** Permite importar texturas `.astc` junto a su `.xml` (Sparrow) para visualizar y reproducir animaciones, recortar y deduplicar frames, modificar la resolución/escala de la imagen, alinear automáticamente la posición y la cámara del personaje en Psych Engine y exportar paquetes `.zip` con la textura optimizada, el XML y el JSON.
+  - **2. Convertir ASTC a PNG:** Decodificación WebAssembly 100% offline y ultrarrápida de texturas `.astc` a imágenes `.png` nítidas, con visor interactivo (zoom, fondos ajedrez/negro/blanco), estadísticas de bloque (bpp, dimensiones, total de bloques) y descarga inmediata.
+  - **3. Convertir PNG a ASTC:** Compresión de imágenes `.png` al formato nativo `.astc` (cabecera estándar de 16 bytes, orientación de pie igual que las texturas originales del juego), navegación entre carpetas en Android (`accept="*/*"`) e importación opcional de `.xml` y `.json` del personaje.
+    - **Reempaquetado de atlas:** con el XML, quita el espacio vacío y los frames repetidos y alinea cada recorte a los bloques ASTC (ej. `soul.png` de 8192×8192 pasó de 16 MB a 2 MB sin perder resolución).
+    - **JSON del personaje (Psych Engine):** al reducir la escala ajusta automáticamente `scale`, `position` y `camera_position` con el mismo cálculo del Optimizador.
+    - **Descarga única:** solo PNG → `.astc`; PNG + XML (+ JSON) → `.zip` con el `.astc`, el XML nuevo, el JSON ajustado y un informe `.txt` de qué cambió y qué sigue igual.
+  - **4. Modo "Fiel al original" estilo Arm astcenc (Cero residuos):** no borra ni recolorea nada del dibujo (conserva suavizado, sombras y auras). Perfil LDR lineal (`-cl`), calidad Thorough, peso del canal alfa `-cw 1 1 1 8` y **pulido de bordes bloque por bloque** (recomprime con calidad Exhaustive los bloques del borde que dejaban residuos). El modo "Quitar halos de Flash" queda como opción.
+  - **5. Prioridades de calidad (siempre al 100% de resolución):**
+    - `💎 Calidad Máxima (5×5)`: casi idéntico al PNG.
+    - `⭐ Equilibrio (6×6 · Recomendado)`: opción por defecto.
+    - `🚀 Ligero (8×8)`: 44% menos peso que 6×6, con algo de manchas de color.
+    - La escala solo se reduce si el atlas pasa de 4096 px (límite de muchos celulares): bajar la resolución se ve peor que usar bloques grandes.
+  - **6. Compresor de Texturas ASTC:** Herramienta estilo 'Compresor PNG' para recomprimir texturas `.astc` pesadas a bloques más ligeros conservando 100% la resolución y la distribución (el XML original sigue siendo válido), con vista previa del resultado real decodificado.
+  - **7. Motor ASTC WebAssembly 100% Offline:** Adaptación completa del compilador Arm ASTC con binario WASM embebido en Base64, funcionando sin errores de CORS ni bloqueos en cualquier navegador o al abrir el archivo directamente con `file:///`.
+- **[CORRECCIÓN] Estudio ASTC:**
+  - El Optimizador ASTC + XML exporta los archivos con su nombre original dentro del ZIP (antes `_opt`, lo que hacía que el juego mezclara la textura nueva con el XML viejo).
+  - Se eliminaron los puntos de color y los bordes escalonados que dejaba la limpieza de halos alrededor del personaje.
+  - El Compresor ASTC y el Optimizador ya no borran brillos ni sombras semitransparentes del personaje.
+- **[NUEVO] Diseño unificado en todas las herramientas:**
+  - Todas las herramientas comparten la misma estructura: **cabecera con icono, título, descripción y pasos** (1 Sube → 2 Ajusta → 3 Descarga), los mismos paneles, botones, campos y **zonas para subir archivos**. Cada herramienta conserva su color propio.
+  - **Modo claro y oscuro corregidos en todas las páginas:** se acabaron los textos ilegibles en modo claro (Estudio ASTC, Generador GIF y sus herramientas) y los botones blancos en modo oscuro. El modo oscuro y el tema se aplican al instante al abrir la página.
+  - La página se muestra en cuanto está lista, sin esperar a que terminen de cargar los iconos externos.
+- **[NUEVO] Sistema de Logs:**
+  - **Tarjetas de mensaje animadas** en lugar de las alertas del navegador: etiqueta de tipo (ÉXITO / AVISO / ERROR / INFO), hora, explicación, detalle técnico y botón para copiar.
+  - **Avisos flotantes** apilados con barra de tiempo.
+  - **Consola "Registro de actividad"** (botón `Registro >_` abajo a la izquierda): todo lo que pasa en las herramientas con hora y etiquetas de color, filtros, copiar y limpiar. Se conserva al pasar de una herramienta a otra durante la sesión.
+- **[MEJORA] Compresor PNG (nuevo motor estilo pngquant/TinyPNG):**
+  - Paleta de colores de alta calidad (median cut + k-means) que **protege los colores de zonas pequeñas** (ej. el micrófono verde no se vuelve gris) y comprime con codificador PNG propio (paleta de 1/2/4/8 bits, transparencia mínima, deflate nivel 9).
+  - **Más reducción con mejor calidad:** BOYFRIEND.png de 2.08 MB → 415 KB (−81%) y soul.png de 5.20 MB → 664 KB (−88%), entre 19% y 26% más ligeros que antes.
+  - **Nivel de compresión 0-100** (más alto = menos peso; 0 = sin pérdida) con **nivel recomendado automático** al importar, que detecta brillos/degradados grandes para que no salgan bandas, y calidad estimada en vivo al mover la barra.
+  - Vista previa del resultado real con botón para comparar con el original, y difuminado (dithering) opcional para degradados.
+- **[CORRECCIÓN] Compresor de Audio OGG:** Ya comprime correctamente (el motor FFmpeg fallaba al iniciar). Si ocurre un error, ahora se muestra la causa real.
+- **[CORRECCIÓN] Optimizador - JSON del personaje (Psych Engine):**
+  - Al reducir la resolución, la **posición y la cámara** ya quedan idénticas al original. Antes el XML se ordenaba alfabéticamente al exportar y eso cambiaba el **primer frame**, que Psych Engine usa como centro del personaje (para la escala) y como caja que sigue la cámara. Con `bf-night` el personaje quedaba 152 px movido y la cámara 313 px desviada; ahora la diferencia es de menos de 2 px.
+  - El XML se exporta siempre en el mismo orden de la lista y el cálculo de `scale`, `position` y `camera_position` usa el primer frame real del XML (aunque muevas o borres frames).
+  - Nuevo selector **"Lugar en la canción"** (Automático / Jugador / Oponente / GF): la cámara se calcula distinto según dónde se use el personaje.
+  - **Verificación automática:** simula todos los frames en Psych Engine antes y después y muestra cuántos píxeles se mueven el personaje y la cámara.
+  - Avisos si el JSON es de pixel art (`no_antialiasing`) o si su campo `image` no coincide con la imagen subida.
+- **[MEJORA] Optimizador:**
+  - Panel en pasos: **1 Reducir resolución** (con vista previa del tamaño final y de la nueva escala), **2 JSON del personaje** (tabla antes → después) y **3 Descargar ZIP**.
+  - Reducir varias veces ya no acumula errores de redondeo: la imagen se reescala siempre desde la original en una sola pasada (más nítida).
+  - El atlas reempaquetado deja 2 px entre frames para que el suavizado del juego no tome píxeles del frame vecino.
+  - El ZIP conserva los nombres originales (el campo `image` del JSON los encuentra sin renombrar) e incluye `informe_optimizacion.txt` con lo que cambió y lo que sigue igual.
+  - Corregido: en el Optimizador ASTC + XML el aviso "exportar sin JSON" se quedaba colgado y no descargaba nada.
+  - Corregido: las flechas ↑↓, borrar y "Renombrar Marcados" del Secuenciador fallaban antes de actualizar la lista.
+- **[NUEVO] Optimizador - Reducir resolución con 5 modos** (también en el Escáner y en el Optimizador ASTC + XML):
+  - **⚡ Fácil:** tres tarjetas, Grande (75%), Medio (50%) y Pequeño (35%), con la resolución final y el peso de cada una; se marca la recomendada para tu imagen.
+  - **% Porcentaje:** recomendados según la imagen (que quepa en 4096 o 2048 px, la mitad exacta, reducción ligera...), **Ver más** (del 90% al 10%) y **Personalizado**.
+  - **⇲ Alto × Ancho:** resoluciones recomendadas, **Ver más** con todas las medidas comunes que caben en tu imagen y **Personalizado** (al escribir el ancho se calcula el alto para no deformar al personaje).
+  - **💾 Peso:** elige cuánto quieres que pese (recomendados, Ver más o Personalizado en MB/KB) y se calcula la resolución midiendo el PNG real que se va a descargar. En el Optimizador ASTC el peso del `.astc` es exacto.
+  - **🎯 Resolución + Peso:** límites de ancho, alto y peso juntos; se usa el tamaño más grande que cumpla todos.
+  - Resumen antes de aplicar (resolución final, peso y nueva escala del JSON), aviso si pasa de 4096 px y botón **Volver al tamaño original** sin pérdida de calidad.
+  - Detección de frames repetidos más rápida (compara píxeles en lugar de convertir cada frame a PNG).
+- **[NUEVO] Compresor de Audio por lotes:**
+  - Sube **hasta 3 audios** a la vez (.ogg, .mp3, .wav) o un **.zip con carpetas** de canciones; se comprimen **uno por uno** con barra de progreso.
+  - Reconoce **Inst** y **Voices** sin importar mayúsculas o minúsculas (`INST.ogg`, `voices_player.ogg`, `Voices-bf.ogg`...). Si son dos Voices se guardan como **Voices-Player** y **Voices-Opponent** (puedes cambiar el tipo de cada audio en la lista).
+  - **Pregunta el nombre de la canción** y descarga un `.zip` con su carpeta (por ejemplo `dad-battle/Inst.ogg`), con opción de formato de carpeta de Psych Engine (minúsculas y guiones). En un `.zip` se usa el nombre de cada carpeta.
+  - Si un audio ya pesaba menos que comprimido, se deja el original para no perder calidad. Los `.mp3` con portada ya no fallan.
+  - Avisos y errores para cada caso (más de 3 audios, archivos que no son audio, `.zip` dañado, nombres repetidos, errores del motor), también en el Registro de actividad.
+
+## Versión 1.5.3
+- **[CORRECCIÓN] Transparencia Nativa 100% en Exportación de GIFs:**
+  - Se eliminó el fondo verde indeseado (`#00fe0b`) que aparecía al exportar GIFs con fondo transparente.
+  - Implementación de un codificador GIF nativo de alta precisión (`gifenc`) que configura el índice de transparencia directamente en la tabla de colores y encabezados gráficos GIF89a.
+- **[CORRECCIÓN] Eliminación de Frames Pegados/Congelados en Fondo Sólido:**
+  - Se solucionó el problema donde frames anteriores quedaban pegados o superpuestos debajo de la animación al usar fondos de color sólido.
+  - Se configuró el método de descarte de fotogramas (`disposal: 2` / Restore to background) y aislamiento de lienzos independientes por frame, garantizando animaciones limpias, nítidas y sin residuos visuales.
+
+## Versión 1.5.2
 - **[NUEVO] Feedback Visual y Diagnóstico en Botones de Importación:**
   - **Color Verde al Importar con Éxito:** Al seleccionar un archivo válido (.PNG, .XML, .JSON, Audio), el botón de importación se ilumina en color verde con confirmación visual de carga, igual que en el creador de GIFs.
   - **Cobertura Completa:** Aplicado de forma unificada en el Optimizador, Escáner de Cero, Compresor PNG, Compresor de Audio OGG, Conversor Atlas y Creador de GIF.

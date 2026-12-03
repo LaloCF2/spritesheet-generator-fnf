@@ -5,10 +5,12 @@
 function changeScannerBg(bgClass) {
     let wrapper = document.getElementById('scanWrapper');
     wrapper.className = 'canvas-wrapper ' + bgClass;
+    if (typeof actualizarTouchScan === 'function') actualizarTouchScan();
 }
 
 function setGlobalMode(mode) {
     globalMode = mode;
+    if (typeof actualizarTouchScan === 'function') actualizarTouchScan();
     document.getElementById('btnNavegar').classList.remove('active'); document.getElementById('btnEditar').classList.remove('active-edit');
     if (mode === 'VIEW') {
         document.getElementById('btnNavegar').classList.add('active');
@@ -19,16 +21,35 @@ function setGlobalMode(mode) {
     }
 }
 
-document.getElementById('btnZoomIn')?.addEventListener('click', () => {
-    let oldZoom = zoomActual; zoomActual = Math.round((zoomActual + 0.1) * 10) / 10; if (zoomActual > 3.0) zoomActual = 3.0;
-    let rect = scanWrapper.getBoundingClientRect(); let cx = rect.width / 2; let cy = rect.height / 2;
-    panX = cx - (cx - panX) * (zoomActual / oldZoom); panY = cy - (cy - panY) * (zoomActual / oldZoom); actualizarCSSCamera();
-});
-document.getElementById('btnZoomOut')?.addEventListener('click', () => {
-    let oldZoom = zoomActual; zoomActual = Math.round((zoomActual - 0.1) * 10) / 10; if (zoomActual < 0.1) zoomActual = 0.1;
-    let rect = scanWrapper.getBoundingClientRect(); let cx = rect.width / 2; let cy = rect.height / 2;
-    panX = cx - (cx - panX) * (zoomActual / oldZoom); panY = cy - (cy - panY) * (zoomActual / oldZoom); actualizarCSSCamera();
-});
+const SCAN_ZOOM_MIN = 0.05, SCAN_ZOOM_MAX = 6.0;
+
+// Zoom anclado en un punto del visor (px relativos al wrapper): ese punto no se mueve
+function zoomScanEn(nuevoZoom, cx, cy) {
+    if (!scanWrapper) return;
+    if (cx === undefined) { const r = scanWrapper.getBoundingClientRect(); cx = r.width / 2; cy = r.height / 2; }
+    const oldZoom = zoomActual;
+    zoomActual = Math.max(SCAN_ZOOM_MIN, Math.min(SCAN_ZOOM_MAX, nuevoZoom));
+    panX = cx - (cx - panX) * (zoomActual / oldZoom); panY = cy - (cy - panY) * (zoomActual / oldZoom);
+    actualizarCSSCamera();
+}
+
+document.getElementById('btnZoomIn')?.addEventListener('click', () => zoomScanEn(zoomActual * 1.2));
+document.getElementById('btnZoomOut')?.addEventListener('click', () => zoomScanEn(zoomActual / 1.2));
+
+// Rueda del ratón / pinch del touchpad (llega como wheel + ctrlKey): zoom suave hacia el cursor
+scanWrapper?.addEventListener('wheel', (e) => {
+    if (!imgOriginal.src) return;
+    e.preventDefault();
+    const r = scanWrapper.getBoundingClientRect();
+    const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+    zoomScanEn(zoomActual * factor, e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+// En pantallas táctiles, en modo Navegar un dedo desplaza la página y dos dedos mueven/zoom la imagen
+function actualizarTouchScan() {
+    if (scanWrapper) scanWrapper.classList.toggle('touch-scroll', globalMode !== 'EDIT');
+}
+document.addEventListener('DOMContentLoaded', actualizarTouchScan);
 
 function actualizarCSSCamera() {
     if (!imgOriginal.src) return; canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomActual})`;
@@ -79,6 +100,8 @@ window.addEventListener('keydown', (e) => {
 scanWrapper?.addEventListener('pointerdown', (e) => {
     if (!imgOriginal.src) return;
     scanWrapper.setPointerCapture(e.pointerId); activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    // Segundo dedo: se convierte en gesto de cámara (mover + zoom) y se deshace lo que el primero empezó
+    if (Object.keys(activePointers).length >= 2) { cancelarArrastreScan(); return; }
     if (globalMode === 'EDIT') {
         let p = getRealCanvasPos(e);
         if (scanToolMode === 'DELETE') {
@@ -99,18 +122,26 @@ scanWrapper?.addEventListener('pointerdown', (e) => {
 
 scanWrapper?.addEventListener('pointermove', (e) => {
     if (!activePointers[e.pointerId]) return;
+    const keys = Object.keys(activePointers);
+    if (keys.length >= 2) {
+        // Dos dedos (cualquier modo): zoom proporcional a la separación + desplazamiento con el punto medio
+        const otherId = keys.find(k => k != e.pointerId); const prev = activePointers[e.pointerId]; const other = activePointers[otherId];
+        const oldDist = Math.max(1, Math.hypot(prev.x - other.x, prev.y - other.y));
+        const ocx = (prev.x + other.x) / 2, ocy = (prev.y + other.y) / 2;
+        activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        const newDist = Math.max(1, Math.hypot(e.clientX - other.x, e.clientY - other.y));
+        const ncx = (e.clientX + other.x) / 2, ncy = (e.clientY + other.y) / 2;
+        const rect = scanWrapper.getBoundingClientRect(); const oldZoom = zoomActual;
+        zoomActual = Math.max(SCAN_ZOOM_MIN, Math.min(SCAN_ZOOM_MAX, zoomActual * (newDist / oldDist)));
+        const k = zoomActual / oldZoom;
+        panX = (ncx - rect.left) - ((ocx - rect.left) - panX) * k; panY = (ncy - rect.top) - ((ocy - rect.top) - panY) * k;
+        actualizarCSSCamera();
+        return;
+    }
     if (globalMode === 'VIEW') {
-        let keys = Object.keys(activePointers);
-        if (keys.length === 1) {
-            let dx = e.clientX - activePointers[e.pointerId].x; let dy = e.clientY - activePointers[e.pointerId].y; panX += dx; panY += dy; activePointers[e.pointerId] = { x: e.clientX, y: e.clientY }; actualizarCSSCamera();
-        } else if (keys.length === 2) {
-            let id1 = keys[0], id2 = keys[1]; let p1 = activePointers[id1], p2 = activePointers[id2]; let movingId = e.pointerId; let otherId = (movingId == id1) ? id2 : id1; let pOther = activePointers[otherId];
-            let oldDist = Math.hypot(p1.x - p2.x, p1.y - p2.y); let cx = (p1.x + p2.x) / 2; let cy = (p1.y + p2.y) / 2; activePointers[movingId] = { x: e.clientX, y: e.clientY };
-            let newDist = Math.hypot(activePointers[movingId].x - pOther.x, activePointers[movingId].y - pOther.y); let oldZoom = zoomActual; let delta = (newDist - oldDist) * 0.005; zoomActual += delta;
-            if (zoomActual < 0.1) zoomActual = 0.1; if (zoomActual > 3.0) zoomActual = 3.0;
-            let rect = scanWrapper.getBoundingClientRect(); let pinchX = cx - rect.left; let pinchY = cy - rect.top;
-            panX = pinchX - (pinchX - panX) * (zoomActual / oldZoom); panY = pinchY - (pinchY - panY) * (zoomActual / oldZoom); actualizarCSSCamera();
-        }
+        // Con el dedo, un solo toque deja desplazar la página (touch-action: pan-y); con ratón se arrastra la imagen
+        if (e.pointerType === 'touch') { activePointers[e.pointerId] = { x: e.clientX, y: e.clientY }; return; }
+        let dx = e.clientX - activePointers[e.pointerId].x; let dy = e.clientY - activePointers[e.pointerId].y; panX += dx; panY += dy; activePointers[e.pointerId] = { x: e.clientX, y: e.clientY }; actualizarCSSCamera();
     } else if (globalMode === 'EDIT' && isDragging && dragAction) {
         let p = getRealCanvasPos(e); let b = spritesDetectados[selScanIdx]; if (!b) return;
         if (dragAction.type === 'DRAW') {
@@ -126,7 +157,21 @@ scanWrapper?.addEventListener('pointermove', (e) => {
     }
 });
 
-function removePointer(e) { delete activePointers[e.pointerId]; if (isDragging) { isDragging = false; dragAction = null; actualizarDropdownFiltros(); actualizarDropdownPsych(); } }
+// Deshace la acción a medias del primer dedo cuando entra un segundo (para hacer zoom sin estropear cajas)
+function cancelarArrastreScan() {
+    if (!isDragging || !dragAction) { isDragging = false; dragAction = null; return; }
+    const b = spritesDetectados[selScanIdx];
+    if (b) {
+        if (dragAction.type === 'DRAW') { spritesDetectados.splice(selScanIdx, 1); selScanIdx = -1; autoRenumerar(); }
+        else if (dragAction.origX !== undefined) {
+            b.x = dragAction.origX; b.y = dragAction.origY;
+            if (dragAction.origW !== undefined) { b.w = dragAction.origW; b.h = dragAction.origH; b.frameWidth = b.w; b.frameHeight = b.h; }
+        }
+    }
+    isDragging = false; dragAction = null; dibujarContornos();
+}
+
+function removePointer(e) { delete activePointers[e.pointerId]; if (isDragging) { isDragging = false; dragAction = null; if (typeof actualizarDropdownFiltros === 'function') actualizarDropdownFiltros(); if (typeof window.autoSaveHistory === 'function') window.autoSaveHistory(); } }
 scanWrapper?.addEventListener('pointerup', removePointer); scanWrapper?.addEventListener('pointercancel', removePointer);
 
 function dibujarContornos() {
@@ -138,14 +183,14 @@ function dibujarContornos() {
 
         ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(imgOriginal, 0, 0); ctx.lineWidth = Math.max(1, 2 / zoomActual);
         spritesDetectados.forEach((s, idx) => {
-            let isSel = (idx === selScanIdx && globalMode === 'EDIT'); ctx.strokeStyle = isSel ? 'var(--accent)' : (s.angle > 0 ? 'var(--accent-pink)' : 'rgba(0, 229, 255, 0.5)');
+            let isSel = (idx === selScanIdx && globalMode === 'EDIT'); ctx.strokeStyle = isSel ? _accent : (s.angle > 0 ? _accentPink : 'rgba(0, 229, 255, 0.5)');
             if (isSel) ctx.setLineDash([4 / zoomActual, 2 / zoomActual]); else ctx.setLineDash([]); ctx.strokeRect(s.x, s.y, s.w, s.h);
             if (isSel && scanToolMode === 'SELECT') {
                 ctx.fillStyle = "white"; ctx.setLineDash([]); let hs = 16 / zoomActual; let hh = hs / 2;
                 ctx.fillRect(s.x - hh, s.y - hh, hs, hs); ctx.fillRect(s.x + s.w - hh, s.y - hh, hs, hs); ctx.fillRect(s.x - hh, s.y + s.h - hh, hs, hs); ctx.fillRect(s.x + s.w - hh, s.y + s.h - hh, hs, hs);
                 ctx.fillRect(s.x + s.w / 2 - hh, s.y - hh, hs, hs); ctx.fillRect(s.x + s.w / 2 - hh, s.y + s.h - hh, hs, hs); ctx.fillRect(s.x - hh, s.y + s.h / 2 - hh, hs, hs); ctx.fillRect(s.x + s.w - hh, s.y + s.h / 2 - hh, hs, hs);
             }
-            ctx.fillStyle = isSel ? 'var(--accent)' : '#ffffff'; let fontSize = Math.max(12, 16 / zoomActual); ctx.font = `bold ${fontSize}px monospace`; ctx.fillText(s.name, s.x + (4 / zoomActual), s.y + fontSize);
+            ctx.fillStyle = isSel ? _accent : '#ffffff'; let fontSize = Math.max(12, 16 / zoomActual); ctx.font = `bold ${fontSize}px monospace`; ctx.fillText(s.name, s.x + (4 / zoomActual), s.y + fontSize);
         }); ctx.setLineDash([]);
     } catch (e) { console.error("Error al dibujar:", e); }
 }

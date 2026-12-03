@@ -125,6 +125,14 @@ body {
     margin-bottom: 15px;
 }
 
+.icon-mask {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--card-accent, var(--accent)), var(--card-accent-2, var(--card-accent, var(--accent))));
+    -webkit-mask: var(--icon-url) center / contain no-repeat;
+    mask: var(--icon-url) center / contain no-repeat;
+    filter: drop-shadow(0 0 10px var(--card-glow, rgba(0, 0, 0, 0.15)));
+}
+
 .icon-white {
     filter: brightness(0) invert(1) !important;
 }

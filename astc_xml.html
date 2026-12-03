@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Optimizador ASTC + XML | Spritesheet Generator FNF'</title>
+
+    <link rel="stylesheet" href="css/themes.css?v=20">
+    <link rel="stylesheet" href="css/base.css?v=20">
+    <link rel="stylesheet" href="css/components.css?v=20">
+    <link rel="stylesheet" href="css/windows.css?v=20">
+    <link rel="stylesheet" href="css/ui.css?v=20">
+    <script src="js/ui.js?v=20"></script>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#020308">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SpriteGen FNF">
+    <link rel="apple-touch-icon" href="logo-192.png">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/upng-js@2.1.0/UPNG.min.js"></script>
+
+    <!-- Arm astcenc WebAssembly + ASTC Engine -->
+    <script src="js/astcenc_data.js?v=20"></script>
+    <script src="js/astcenc.js?v=20"></script>
+    <script src="js/astc_engine.js?v=20"></script>
+</head>
+
+<body>
+    <!-- SISTEMA DE CARGA GLOBAL -->
+    <div id="globalLoader" class="global-loader">
+        <div class="loader-content">
+            <div class="ia-spinner"></div>
+            <p id="globalLoaderText"
+                style="color: white; font-weight: bold; margin-top: 15px; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">
+                Iniciando...</p>
+        </div>
+    </div>
+
+    <div class="glass-bg">
+        <div class="glass-blob blob-1"></div>
+        <div class="glass-blob blob-2"></div>
+        <div class="glass-blob blob-3"></div>
+        <div class="glass-blob blob-4"></div>
+    </div>
+
+    <div class="drag-overlay" id="dragOverlay">
+        <div class="drag-overlay-content">
+            <img src="assets/icons/upload.svg"
+                style="width: 80px; filter: brightness(0) invert(1); margin-bottom: 20px;"><br>
+            SUELTA EL ARCHIVO AQUÍ (.ASTC, .XML o .JSON)
+        </div>
+    </div>
+
+    <div class="app-header">
+        <h1 class="app-title" onclick="location.reload()" style="cursor:pointer;" title="Recargar página">
+            <img src="logo-192.png" class="icon logo-icon" alt="Logo">
+            Spritesheet Generator FNF'
+        </h1>
+
+        <div class="window-nav">
+            <button class="win-btn" onclick="window.location.href='index.html'" id="navHome">
+                <img src="assets/icons/home.svg" class="icon" alt="Inicio">
+                Inicio
+            </button>
+            <button class="win-btn" onclick="window.location.href='astc.html'" id="navAstcHub">
+                <img src="assets/icons/astc.svg" class="icon" alt="ASTC"
+                    style="filter: brightness(0) saturate(100%) invert(73%) sepia(50%) saturate(543%) hue-rotate(170deg) brightness(103%) contrast(101%);">
+                Estudio ASTC
+            </button>
+            <button class="win-btn active" onclick="openWindow('win-orden')" id="navOrden" style="display:none;">
+                <img src="assets/icons/layers.svg" class="icon" alt="Secuenciador">
+                Secuenciador
+            </button>
+            <button class="win-btn" onclick="openWindow('win-afinador')" id="navAfinador" style="display:none;">
+                <img src="assets/icons/tune.svg" class="icon" alt="Afinador">
+                Afinador
+            </button>
+
+            <button class="win-btn btn-pack" onclick="repackAndExport()" id="navPack" style="display:none;"
+                title="Desduplica y Empaqueta en ZIP para Android.">
+                <img src="assets/icons/zip.svg" class="icon" alt="Pack">
+                Descargar ZIP
+            </button>
+            <button class="win-btn btn-export" onclick="exportarActual()" id="navExport" style="display:none;">
+                <img src="assets/icons/download.svg" class="icon" id="iconExport" alt="Export">
+                Solo Guardar XML
+            </button>
+        </div>
+    </div>
+
+    <div class="main-workspace">
+        <!-- VENTANA SECUENCIADOR / OPTIMIZADOR ASTC -->
+        <div id="win-orden" class="window-content active">
+            <h2 class="section-title">
+                <img src="assets/icons/layers.svg" class="icon"
+                    style="filter: brightness(0) invert(24%) sepia(84%) saturate(7351%) hue-rotate(334deg) brightness(104%) contrast(108%);"
+                    alt="Secuenciador">
+                Secuenciador / Optimizador ASTC (Móviles / Android)
+            </h2>
+
+            <div class="dual-upload" style="margin-bottom: 15px; justify-content: center;">
+                <input type="file" id="modAstc" class="hidden-file" accept=".astc">
+                <button class="btn-pildora btn-secundario" id="btnUploadAstc"
+                    style="border-color:#00ff88; color:#00ff88;"
+                    onclick="document.getElementById('modAstc').click();">
+                    <img src="assets/icons/astc.svg" class="icon" alt="ASTC"
+                        style="filter: brightness(0) saturate(100%) invert(80%) sepia(40%) saturate(600%) hue-rotate(90deg) brightness(102%) contrast(102%);">
+                    Subir Textura .ASTC
+                </button>
+
+                <input type="file" id="modXML" class="hidden-file" accept=".xml">
+                <button class="btn-pildora btn-secundario" id="btnUploadXml"
+                    style="border-color:#ffcc00; color:#ffcc00;"
+                    onclick="document.getElementById('modXML').click();">
+                    <img src="assets/icons/file-code.svg" class="icon"
+                        style="filter: brightness(0) saturate(100%) invert(85%) sepia(43%) saturate(1074%) hue-rotate(352deg) brightness(101%) contrast(104%);"
+                        alt="XML">
+                    Subir Archivo .XML
+                </button>
+            </div>
+
+            <div class="batch-bar">
+                <button class="btn-pildora btn-secundario" id="btnSelectAll">Marcar Todo</button>
+
+                <div class="custom-dropdown" id="presetDropdown">
+                    <button class="dropdown-btn inner-glass-box" onclick="togglePresetDropdown()">Plantillas... ▼</button>
+                    <div class="dropdown-content glass-menu">
+                        <a onclick="selectPreset('idle')">idle</a>
+                        <a onclick="selectPreset('singUP')">singUP</a>
+                        <a onclick="selectPreset('singDOWN')">singDOWN</a>
+                        <a onclick="selectPreset('singLEFT')">singLEFT</a>
+                        <a onclick="selectPreset('singRIGHT')">singRIGHT</a>
+                    </div>
+                </div>
+
+                <input type="text" id="inputBatchName" class="inner-glass-box" placeholder="Escribe prefijo">
+                <button class="btn-pildora" id="btnAplicarBatch">
+                    <img src="assets/icons/rename.svg" class="icon" alt="Renombrar">
+                    Renombrar Marcados
+                </button>
+                <button class="btn-pildora btn-secundario" id="btnInvertirY" onclick="window.invertirTexturaAstc && window.invertirTexturaAstc('Y')" title="Voltear Textura Verticalmente si los frames están invertidos">
+                    ↕ Voltear Textura Y
+                </button>
+            </div>
+
+            <!-- Reducir resolución + JSON del personaje (Psych Engine) -->
+            <div class="opt-panel">
+                <div class="opt-step">
+                    <div class="opt-step-head">
+                        <span class="opt-num">1</span>
+                        <div class="opt-step-title">
+                            <b>Reducir resolución</b>
+                            <small>La imagen pesa menos y el XML se ajusta solo.</small>
+                        </div>
+                        <span id="lblResizeCurrent" class="opt-chip"><img
+                                src="assets/icons/astc.svg" class="icon-sm"
+                                alt="Size"> Tamaño: -- x --</span>
+                    </div>
+                    <div id="rsTool" class="rs-tool"><div class="opt-hint">Sube la imagen y el XML para ver los tamaños.</div></div>
+                </div>
+
+                <div class="opt-step">
+                    <div class="opt-step-head">
+                        <span class="opt-num">2</span>
+                        <div class="opt-step-title">
+                            <b>JSON del personaje <span class="opt-optional">opcional</span></b>
+                            <small>Ajusta escala, posición y cámara para que en el juego se vea idéntico.</small>
+                        </div>
+                    </div>
+                    <div class="opt-row">
+                        <input type="file" id="jsonUpdateUpload" class="hidden-file" accept=".json,application/json"
+                            style="display:none;">
+                        <button class="btn-pildora btn-secundario" id="btnUploadJson"
+                            onclick="document.getElementById('jsonUpdateUpload').click();">
+                            <img src="assets/icons/file-json.svg" class="icon-sm" alt="JSON">
+                            <span id="txtUploadJson">Subir .JSON del personaje</span>
+                        </button>
+                        <label class="opt-role">Lugar en la canción
+                            <select id="selCharRole" onchange="cambiarRolPersonaje()">
+                                <option value="auto">Automático</option>
+                                <option value="player">Jugador (BF)</option>
+                                <option value="opponent">Oponente (Dad)</option>
+                                <option value="gf">Acompañante (GF)</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="lblJsonUploaded" style="display:none;"></div>
+                </div>
+
+                <div class="opt-foot"><span class="opt-num opt-num-sm">3</span> Descarga todo con <b>Descargar ZIP</b>
+                    (arriba): imagen, XML y JSON con sus nombres originales, más un informe de los cambios.</div>
+            </div>
+
+            <div class="timeline-panel" id="timelineContainer"></div>
+        </div>
+
+        <!-- VENTANA AFINADOR / LABORATORIO DE OFFSETS -->
+        <div id="win-afinador" class="window-content">
+            <h2 class="section-title">
+                <img src="assets/icons/tune.svg" class="icon"
+                    style="filter: brightness(0) invert(24%) sepia(84%) saturate(7351%) hue-rotate(334deg) brightness(104%) contrast(108%);"
+                    alt="Afinador">
+                Laboratorio de Offsets
+            </h2>
+            <div class="tuner-nav-bar">
+                <button onclick="prevFrame()">
+                    <img src="assets/icons/chevron-right.svg"
+                        class="icon-sm icon-no-margin" style="transform: rotate(180deg);" alt="Atras">
+                </button>
+                <span id="lblCurrentFrame">
+                    <img src="assets/icons/frame.svg" class="icon" alt="Frame">
+                    Ningún Frame
+                </span>
+                <button onclick="nextFrame()">
+                    <img src="assets/icons/chevron-right.svg"
+                        class="icon-sm icon-no-margin" style="transform: rotate(0deg);" alt="Adelante">
+                </button>
+            </div>
+            <div class="split-workspace">
+                <div class="fine-tuner">
+                    <div class="preview-box"><canvas id="canvasPreview"></canvas></div>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button class="btn-pildora btn-secundario" id="btnToggleRotar" style="flex:1;">
+                            <img src="assets/icons/rotate.svg" class="icon" alt="Rotar">
+                            Rotar (0°)
+                        </button>
+                        <button class="btn-pildora" onclick="duplicarActualAfinador()"
+                            style="flex:1; background:var(--accent-gold); color:black; border:none;">
+                            <img src="assets/icons/copy.svg" class="icon icon-black" alt="Duplicar">
+                            Duplicar
+                        </button>
+                    </div>
+
+                    <div class="tuner-grid" style="margin-top:10px;">
+                        <div class="tuner-group">
+                            <label>frameX</label>
+                            <div class="tuner-actions">
+                                <button class="btn-inc" onclick="incProp('frameX', -1)">-</button>
+                                <input type="number" id="inp_frameX" onchange="changeProp('frameX', this.value)">
+                                <button class="btn-inc" onclick="incProp('frameX', 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="tuner-group">
+                            <label>frameY</label>
+                            <div class="tuner-actions">
+                                <button class="btn-inc" onclick="incProp('frameY', -1)">-</button>
+                                <input type="number" id="inp_frameY" onchange="changeProp('frameY', this.value)">
+                                <button class="btn-inc" onclick="incProp('frameY', 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="tuner-group">
+                            <label>frameWidth</label>
+                            <div class="tuner-actions">
+                                <button class="btn-inc" onclick="incProp('frameWidth', -1)">-</button>
+                                <input type="number" id="inp_frameWidth" onchange="changeProp('frameWidth', this.value)">
+                                <button class="btn-inc" onclick="incProp('frameWidth', 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="tuner-group">
+                            <label>frameHeight</label>
+                            <div class="tuner-actions">
+                                <button class="btn-inc" onclick="incProp('frameHeight', -1)">-</button>
+                                <input type="number" id="inp_frameHeight" onchange="changeProp('frameHeight', this.value)">
+                                <button class="btn-inc" onclick="incProp('frameHeight', 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="tuner-group">
+                            <label>width</label>
+                            <div class="tuner-actions">
+                                <button class="btn-inc" onclick="incProp('w', -1)">-</button>
+                                <input type="number" id="inp_w" onchange="changeProp('w', this.value)">
+                                <button class="btn-inc" onclick="incProp('w', 1)">+</button>
+                            </div>
+                        </div>
+                        <div class="tuner-group">
+                            <label>height</label>
+                            <div class="tuner-actions">
+                                <button class="btn-inc" onclick="incProp('h', -1)">-</button>
+                                <input type="number" id="inp_h" onchange="changeProp('h', this.value)">
+                                <button class="btn-inc" onclick="incProp('h', 1)">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="anim-manager-panel">
+                    <div class="anim-select-box">
+                        <select id="selectAnimFilter" class="inner-glass-box">
+                            <option value="ALL">-- Todo --</option>
+                        </select>
+                    </div>
+                    <div class="player-box inner-glass-box"><canvas id="canvasLoopPlayer"></canvas></div>
+                    <div class="player-controls">
+                        <button class="btn-pildora" id="btnPlayPause"
+                            style="background:var(--accent-pink); color:white; width: 100%;">
+                            <img src="assets/icons/pause.svg" class="icon"
+                                id="iconPlayPause" alt="Pausa">
+                            PAUSAR
+                        </button>
+                        <div class="fps-control-bar inner-glass-box">
+                            <button class="btn-fps" id="btnFpsDown">-</button>
+                            <span id="txtFpsDisplay">24 FPS</span>
+                            <button class="btn-fps" id="btnFpsUp">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: WARNING JSON FALTANTE -->
+    <div class="overlay-modal" id="modalJsonWarning" style="display:none; z-index: 10001;">
+        <div class="modal-box ia-box" style="max-width: 450px; text-align:center;">
+            <div class="modal-header">
+                <h2>
+                    <img src="assets/icons/warning.svg" class="icon-lg"
+                        style="margin-bottom:0;" alt="Warning">
+                    Advertencia
+                </h2>
+            </div>
+            <div class="modal-body" style="color:var(--text);">
+                <p>Redujiste la imagen al <b id="lblJsonWarnPct">50%</b>, pero <b>no subiste el .JSON del personaje</b>.</p>
+                <p>La imagen y el XML quedarán bien, pero en el juego el personaje se verá <b>más pequeño y movido de lugar</b>, porque su escala, posición y cámara siguen siendo las del tamaño original.</p>
+                <p style="margin-top:20px; font-weight:bold;">¿Exportar de todas formas sin el JSON?</p>
+            </div>
+            <div class="modal-footer" style="display:flex; gap:10px; justify-content:center; margin-top:20px;">
+                <button class="btn-pildora btn-secundario" style="flex:1;"
+                    onclick="resolverModalJsonWarning(false)">Regresar y subir JSON</button>
+                <button class="btn-pildora btn-export" style="flex:1;"
+                    onclick="resolverModalJsonWarning(true)">Sí, continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL HISTORIAL -->
+    <div class="overlay-modal" id="historyModal" style="display:none;">
+        <div class="modal-box">
+            <h2 class="modal-title"><img src="assets/icons/history.svg"
+                    style="width:30px; filter:brightness(0) invert(1);"> Historial de sesiones</h2>
+            <div class="modal-body" id="historyModalContent"></div>
+            <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
+                onclick="closeHistoryModal()">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- Theme Modal -->
+    <div class="overlay-modal" id="themeModal" style="display: none;">
+        <div class="modal-content">
+            <h2 class="modal-title"><img src="assets/icons/palette.svg"
+                    style="width:30px; filter:brightness(0) invert(1);"> Personalizar Tema</h2>
+            <div class="modal-body">
+                <p>Elige tu color de acento favorito:</p>
+                <div class="theme-colors">
+                    <div class="color-btn" style="background: #00e5ff" onclick="setThemeColor('cyan')"></div>
+                    <div class="color-btn" style="background: #ff007f" onclick="setThemeColor('pink')"></div>
+                    <div class="color-btn" style="background: #a800ff" onclick="setThemeColor('purple')"></div>
+                    <div class="color-btn" style="background: #00ff88" onclick="setThemeColor('green')"></div>
+                    <div class="color-btn" style="background: #ffaa00" onclick="setThemeColor('orange')"></div>
+                </div>
+            </div>
+            <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
+                onclick="closeThemeModal()">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- FAB WRAPPER: MODO OSCURO -->
+    <div class="fab-wrap-dark">
+        <button class="fab-btn darkmode-btn" onclick="toggleDarkMode()" title="Modo Oscuro/Claro">
+            <img src="assets/icons/moon.svg" id="darkModeIcon"
+                class="icon-sm icon-black" alt="Dark Mode">
+        </button>
+    </div>
+
+    <!-- FAB WRAPPER: HISTORIAL -->
+    <div class="fab-wrap-history">
+        <button class="fab-btn history-btn" onclick="showHistoryModal()" title="Historial / Autoguardado"
+            style="background: rgba(255,170,0,0.6);">
+            <img src="assets/icons/history.svg" class="icon-sm icon-black"
+                alt="History">
+        </button>
+    </div>
+
+    <!-- FAB WRAPPER: TEMA -->
+    <div class="fab-wrap-theme">
+        <button class="fab-btn theme-btn" onclick="toggleThemeMenu()" title="Cambiar Tema">
+            <img src="assets/icons/palette.svg" class="icon-sm icon-black" alt="Theme">
+        </button>
+        <div class="fab-menu" id="fabThemeMenu">
+            <button class="fab-item" onclick="changeTheme('cyberpunk'); toggleThemeMenu();">
+                <span class="fab-color-dot" style="background: #f1a9d4;"></span> Pastel (Predeterminado)
+            </button>
+            <button class="fab-item" onclick="changeTheme('psych'); toggleThemeMenu();">
+                <span class="fab-color-dot" style="background: #aaff00;"></span> Tema Psych
+            </button>
+            <button class="fab-item" onclick="changeTheme('bf'); toggleThemeMenu();">
+                <span class="fab-color-dot" style="background: #31b0d1;"></span> Tema BF
+            </button>
+        </div>
+    </div>
+
+    <div class="overlay-modal" id="changelogModal" style="display: none;">
+        <div class="modal-box modal-box-changelog"></div>
+    </div>
+
+    <script src="js/history.js?v=20"></script>
+    <script src="js/main.js?v=20"></script>
+    <script src="js/psych_json.js?v=20"></script>
+    <script src="js/optimizador.js?v=20"></script>
+    <script src="js/astc_xml.js?v=20"></script>
+    <script src="js/redimensionar.js?v=20"></script>
+    <script>
+        window.addEventListener("DOMContentLoaded", () => {
+            appMode = "EDIT";
+            if (typeof toggleNavButtons === "function") toggleNavButtons();
+            if (typeof openWindow === "function") openWindow("win-orden");
+        });
+    </script>
+</body>
+
+</html>

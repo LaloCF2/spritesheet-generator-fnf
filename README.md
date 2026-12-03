@@ -30,14 +30,20 @@ Esta aplicación funciona al 100% del lado del cliente.
 * **Optimizar (PNG + XML):** Procesa la imagen completa, comprime, desduplica y descarga ambos archivos listos para tu mod.
 * **Solo Guardar XML:** Si solo quieres ajustar posiciones (Offsets) o nombres rápidamente, descarga el archivo XML actualizado manteniendo intacto tu PNG original sin alterar sus coordenadas base.
 
-### 🧠 5. Psych Live Character Builder
-* **Alineación en Vivo:** Modifica offsets, escalas, posiciones de cámara y barra de vida de forma interactiva con una cruz de guía central.
-* **Previsualización de Animaciones:** Añade animaciones por prefijos o índices y míralas correr en bucle a los FPS que desees.
-* **Generador de JSON:** Exporta el archivo de configuración `.json` nativo y perfectamente formateado para meterlo directo a la carpeta `characters/` de Psych Engine.
+### 🧩 5. Conversor Animate Atlas
+* **Importa todo junto:** `.zip`, `Animation.json`, uno o varios spritemaps y el JSON del personaje (Psych o V-Slice).
+* **Editor:** mueve la animación completa o cada parte del personaje, ocúltalas o cámbialas de capa, con vista previa y papel cebolla.
+* **Exporta:** Sparrow (PNG + XML + JSON ajustado) o el Atlas original reescalado, sin frames repetidos y con la compresión PNG del Optimizador.
+
+### 📱 6. Estudio de Texturas ASTC
+* Optimizador ASTC + XML, ASTC → PNG, PNG → ASTC y Compresor ASTC, con motor WebAssembly 100% offline.
+
+### 🎵 7. Compresor de Audio OGG y Creador de GIF
+* Comprime canciones (con detección de BPM) y crea GIFs desde spritesheets, XML o imágenes sueltas.
 
 ---
 
 ## 📱 Compatibilidad Móvil Avanzada
 El motor gráfico ha sido optimizado con soporte completo para eventos de puntero (`PointerEvents`), permitiendo navegación táctil fluida:
-* **Modo Vista:** Mueve el lienzo con 1 dedo y haz zoom de pellizco con 2 dedos.
+* **Modo Vista:** Desliza la página con 1 dedo; mueve el lienzo y haz zoom de pellizco con 2 dedos.
 * **Modo Edición:** Bloquea la cámara para redimensionar, dibujar o seleccionar cajas de colisión con total precisión milimétrica.

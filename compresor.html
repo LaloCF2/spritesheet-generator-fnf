@@ -6,11 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Spritesheet Generator FNF</title>
 
-    <link rel="stylesheet" href="css/themes.css">
-    <link rel="stylesheet" href="css/base.css">
-    <link rel="stylesheet" href="css/layout.css">
-    <link rel="stylesheet" href="css/components.css">
-    <link rel="stylesheet" href="css/windows.css">
+    <link rel="stylesheet" href="css/themes.css?v=20">
+    <link rel="stylesheet" href="css/base.css?v=20">
+    <link rel="stylesheet" href="css/components.css?v=20">
+    <link rel="stylesheet" href="css/windows.css?v=20">
+    <link rel="stylesheet" href="css/ui.css?v=20">
+    <script src="js/ui.js?v=20"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#020308">
@@ -48,7 +49,7 @@
 
     <div class="drag-overlay" id="dragOverlay">
         <div class="drag-overlay-content">
-            <img src="https://cdn-icons-png.flaticon.com/512/716/716784.png"
+            <img src="assets/icons/upload.svg"
                 style="width: 80px; filter: brightness(0) invert(1); margin-bottom: 20px;"><br>
             SUELTA EL ARCHIVO AQUÍ
         </div>
@@ -61,41 +62,38 @@
 
         <div class="window-nav">
             <button class="win-btn active" onclick="window.location.href='index.html'" id="navHome"><img
-                    src="https://cdn-icons-png.flaticon.com/128/4675/4675164.png" class="icon" alt="Inicio">
+                    src="assets/icons/home.svg" class="icon" alt="Inicio">
                 Inicio</button>
             <button class="win-btn" onclick="openWindow('win-escaner')" id="navEscaner" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/128/10301/10301595.png" class="icon" alt="Escaner">
+                    src="assets/icons/scan.svg" class="icon" alt="Escaner">
                 Escáner</button>
             <button class="win-btn" onclick="openWindow('win-orden')" id="navOrden" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/151/151210.png" class="icon" alt="Secuenciador">
+                    src="assets/icons/layers.svg" class="icon" alt="Secuenciador">
                 Secuenciador</button>
             <button class="win-btn" onclick="openWindow('win-afinador')" id="navAfinador" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/126/126472.png" class="icon" alt="Afinador">
+                    src="assets/icons/tune.svg" class="icon" alt="Afinador">
                 Afinador</button>
-            <button class="win-btn psych-mode" onclick="openWindow('win-psych')" id="navPsych"
-                style="display:none;"><img src="https://cdn-icons-png.flaticon.com/512/3135/3135692.png" class="icon"
-                    alt="Psych"> Psych Live</button>
 
             <button class="win-btn" onclick="openWindow('win-compresor')" id="navCompresor" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/8208/8208316.png" class="icon" alt="Comprimir">
+                    src="assets/icons/compress.svg" class="icon" alt="Comprimir">
                 Compresor PNG</button>
             <button class="win-btn" onclick="openWindow('win-audio')" id="navAudio"
                 style="display:none; color: #ffaa00; border-color: #ffaa00;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/862/862700.png" class="icon"
+                    src="assets/icons/music.svg" class="icon"
                     style="filter: brightness(0) saturate(100%) invert(67%) sepia(98%) saturate(1906%) hue-rotate(359deg) brightness(101%) contrast(105%);"
                     alt="Audio"> Compresor OGG</button>
             <button class="win-btn" onclick="openWindow('win-atlas')" id="navAtlas"
                 style="display:none; color: #ff3366; border-color: #ff3366;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/8243/8243003.png" class="icon"
+                    src="assets/icons/atlas.svg" class="icon"
                     style="filter: brightness(0) saturate(100%) invert(32%) sepia(97%) saturate(2250%) hue-rotate(327deg) brightness(101%) contrast(106%);"
                     alt="Atlas"> Conversor Atlas</button>
 
             <button class="win-btn btn-pack" onclick="repackAndExport()" id="navPack" style="display:none;"
                 title="Desduplica y Empaqueta en ZIP."><img
-                    src="https://cdn-icons-png.flaticon.com/512/1159/1159330.png" class="icon" alt="Pack"> Descargar
+                    src="assets/icons/zip.svg" class="icon" alt="Pack"> Descargar
                 ZIP</button>
             <button class="win-btn btn-export" onclick="exportarActual()" id="navExport" style="display:none;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/2874/2874091.png" class="icon" id="iconExport"
+                    src="assets/icons/download.svg" class="icon" id="iconExport"
                     alt="Export"> Solo Guardar XML</button>
         </div>
     </div>
@@ -104,7 +102,7 @@
 
         <div id="win-compresor" class="window-content">
             <h2 class="section-title" style="color: #b57cff;"><img
-                    src="https://cdn-icons-png.flaticon.com/512/8208/8208316.png" class="icon"
+                    src="assets/icons/compress.svg" class="icon"
                     style="filter: brightness(0) saturate(100%) invert(58%) sepia(56%) saturate(4171%) hue-rotate(244deg) brightness(102%) contrast(101%);"
                     alt="Compresor"> Optimizador de Peso (PNG)</h2>
 
@@ -113,7 +111,7 @@
                 <button class="btn-pildora"
                     style="flex:1; padding: 15px; font-size: 1rem; background: #b57cff; color: #000; border:none;"
                     onclick="document.getElementById('imgCompresorUpload').click();">
-                    <img src="https://cdn-icons-png.flaticon.com/512/716/716784.png" class="icon icon-black"
+                    <img src="assets/icons/upload.svg" class="icon icon-black"
                         alt="Upload"> SELECCIONAR IMAGEN .PNG
                 </button>
             </div>
@@ -121,25 +119,37 @@
             <div class="split-workspace" style="align-items: flex-start;">
                 <div class="psych-panel" style="flex: 1;">
                     <h3 style="color: var(--text); margin-top:0;">Configuración</h3>
-                    <p style="font-size: 0.8rem; color:#aaa;">Este algoritmo funciona reduciendo el peso de la imagen en
-                        MegaBytes manteniendo la calidad visual intacta.</p>
+                    <p style="font-size: 0.8rem; color:#aaa;">Reduce el peso como TinyPNG/pngquant: elige la mejor paleta de
+                        colores para tu imagen (protegiendo los colores de zonas pequeñas, como un micrófono o los ojos) y la
+                        comprime al máximo. Al importar tu PNG se calcula un nivel recomendado que puedes cambiar.</p>
 
                     <div class="panel-rango" style="margin-top:20px;">
-                        <label>Paleta de Colores: <span id="valColors" style="color: #b57cff;">256</span>
-                            (Recomendado)</label>
-                        <input type="range" id="sliderCompColors" min="16" max="256" value="256"
-                            oninput="document.getElementById('valColors').textContent = this.value">
+                        <label>Nivel de compresión: <span id="valColors" style="color: #b57cff; font-weight: bold;">--</span></label>
+                        <input type="range" id="sliderCompColors" min="0" max="100" value="22" style="width:100%;">
+                        <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:#888;">
+                            <span>0 = sin pérdida</span><span>más alto = menos peso</span><span>100 = máximo ahorro</span>
+                        </div>
+                        <div id="lblCompQuality" style="font-size: 0.8rem; color: #ccc; margin-top: 6px;">Calidad estimada: --</div>
+                        <div id="boxCompRecommend" style="display:none; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(181,124,255,0.08); border: 1px solid rgba(181,124,255,0.35); font-size: 0.8rem; color: #ddd;">
+                            <span id="lblCompRecommend">⭐ Recomendado: --</span>
+                            <button type="button" class="btn-pildora" id="btnCompUseRecommended"
+                                style="margin-left: 6px; padding: 3px 10px; font-size: 0.75rem; border-color:#b57cff; color:#b57cff; background: transparent; cursor:pointer;">Usar recomendado</button>
+                        </div>
+                        <label style="display:flex; align-items:flex-start; gap:6px; margin-top:10px; font-size:0.78rem; color:#ccc; cursor:pointer;">
+                            <input type="checkbox" id="chkCompDither" style="accent-color:#b57cff; margin-top:2px;">
+                            <span><b>Difuminado en degradados</b> (dithering): evita bandas en brillos si usas un nivel alto, pero pesa un poco más. Normalmente no hace falta.</span>
+                        </label>
                     </div>
 
                     <button class="btn-pildora" id="btnRunCompressor"
                         style="width:100%; margin-top: 20px; display:none;" onclick="ejecutarCompresion()">
-                        <img src="https://cdn-icons-png.flaticon.com/128/11252/11252744.png" class="icon"
+                        <img src="assets/icons/bolt.svg" class="icon"
                             alt="Procesar"> INICIAR COMPRESIÓN
                     </button>
 
                     <button class="btn-pildora" id="btnDownloadComp"
                         style="width:100%; margin-top: 20px; display:none; background: var(--accent-psych); color:black; border:none;">
-                        <img src="https://cdn-icons-png.flaticon.com/128/892/892303.png" class="icon icon-black"
+                        <img src="assets/icons/download.svg" class="icon icon-black"
                             alt="Bajar"> DESCARGAR PNG OPTIMIZADO
                     </button>
                 </div>
@@ -160,11 +170,17 @@
                         </div>
                     </div>
 
-                    <div class="inner-glass-box"
-                        style="height: 200px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                    <div id="lblCompResultInfo" style="font-size: 0.8rem; color: #ccc; margin-bottom: 10px;"></div>
+
+                    <div class="inner-glass-box square-preview"
+                        style="display:flex; align-items:center; justify-content:center; overflow:hidden; background: repeating-conic-gradient(#333 0% 25%, transparent 0% 50%) 50% / 16px 16px;">
                         <canvas id="canvasCompresorPreview"
                             style="max-width: 100%; max-height: 100%; object-fit: contain;"></canvas>
                     </div>
+                    <button type="button" class="btn-pildora" id="btnCompToggleView"
+                        style="display:none; margin-top: 8px; padding: 6px 14px; font-size: 0.8rem; border-color:#b57cff; color:#b57cff; background: transparent; cursor:pointer;">
+                        👁 Ver original
+                    </button>
                 </div>
             </div>
         </div>
@@ -179,30 +195,26 @@
                     </p>
 
                     <ul class="modal-list">
-                        <li><img src="https://cdn-icons-png.flaticon.com/128/10301/10301595.png" class="icon-sm">
+                        <li><img src="assets/icons/scan.svg" class="icon-sm">
                             <b>Escanear de Cero:</b> Sube un PNG en la web y fusionará, recortará las cajas de tus
                             dibujos
                             automáticamente sin dejar fragmentos sin usar.
                         </li>
-                        <li><img src="https://cdn-icons-png.flaticon.com/512/1041/1041985.png" class="icon-sm">
+                        <li><img src="assets/icons/wrench.svg" class="icon-sm">
                             <b>Optimizador:</b> Sube tu XML y tu PNG. El sistema se encargará de darte una imagen más
                             optimizada con su XML modificado.
                         </li>
-                        <li><img src="https://cdn-icons-png.flaticon.com/512/126/126472.png" class="icon-sm">
+                        <li><img src="assets/icons/tune.svg" class="icon-sm">
                             <b>Laboratorio
                                 de Offsets:</b> Ajusta posiciones, escala, duplica frames, renombra en masa y visualiza
                             cómo
                             lucirá cada animación.
                         </li>
-                        <li><img src="https://cdn-icons-png.flaticon.com/512/3135/3135692.png" class="icon-sm"> <b>Psych
-                                Live Editor:</b> Crea el archivo JSON de tu personaje alineando posiciones, barra de
-                            vida y
-                            la cámara en tiempo real.</li>
-                        <li><img src="https://cdn-icons-png.flaticon.com/512/8208/8208316.png" class="icon-sm"> <b
+                        <li><img src="assets/icons/compress.svg" class="icon-sm"> <b
                                 style="color:#b57cff;">Compresor PNG Pro:</b> Sube tu imagen PNG y la herramienta bajará
                             su
                             peso drásticamente conservando su resolución.</li>
-                        <li><img src="https://cdn-icons-png.flaticon.com/512/862/862700.png" class="icon-sm"> <b
+                        <li><img src="assets/icons/music.svg" class="icon-sm"> <b
                                 style="color:#ffaa00;">Compresor Audio OGG:</b> Reduce el tamaño de tus voces e
                             instrumentales en segundos.</li>
                     </ul>
@@ -247,12 +259,12 @@
         <!-- MODAL HISTORIAL -->
         <div class="overlay-modal" id="historyModal" style="display:none;">
             <div class="modal-box">
-                <h2 class="modal-title"><img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png"
-                        style="width:30px; filter:brightness(0) invert(1);"> Sesión Anterior</h2>
+                <h2 class="modal-title"><img src="assets/icons/history.svg"
+                        style="width:30px; filter:brightness(0) invert(1);"> Historial de sesiones</h2>
                 <div class="modal-body" id="historyModalContent">
                 </div>
                 <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
-                    onclick="closeHistoryModal()">Cancelar</button>
+                    onclick="closeHistoryModal()">Cerrar</button>
             </div>
         </div>
 
@@ -260,7 +272,7 @@
         <div class="overlay-modal" id="modalJsonWarning" style="display:none; z-index: 10001;">
             <div class="modal-box ia-box" style="max-width: 450px; text-align:center;">
                 <div class="modal-header">
-                    <h2><img src="https://cdn-icons-png.flaticon.com/128/1828/1828843.png" class="icon-lg"
+                    <h2><img src="assets/icons/warning.svg" class="icon-lg"
                             style="margin-bottom:0;" alt="Warning"> Advertencia</h2>
                 </div>
                 <div class="modal-body" style="color:var(--text);">
@@ -282,7 +294,7 @@
         <!-- FAB WRAPPER: MODO OSCURO -->
         <div class="fab-wrap-dark">
             <button class="fab-btn darkmode-btn" onclick="toggleDarkMode()" title="Modo Oscuro/Claro">
-                <img src="https://cdn-icons-png.flaticon.com/128/11885/11885172.png" id="darkModeIcon"
+                <img src="assets/icons/moon.svg" id="darkModeIcon"
                     class="icon-sm icon-black" alt="Dark Mode">
             </button>
         </div>
@@ -291,7 +303,7 @@
         <div class="fab-wrap-history">
             <button class="fab-btn history-btn" onclick="showHistoryModal()" title="Historial / Autoguardado"
                 style="background: rgba(255,170,0,0.6);">
-                <img src="https://cdn-icons-png.flaticon.com/128/2088/2088617.png" class="icon-sm icon-black"
+                <img src="assets/icons/history.svg" class="icon-sm icon-black"
                     alt="History">
             </button>
         </div>
@@ -299,7 +311,7 @@
         <!-- FAB WRAPPER: TEMA -->
         <div class="fab-wrap-theme">
             <button class="fab-btn theme-btn" onclick="toggleThemeMenu()" title="Cambiar Tema">
-                <img src="https://cdn-icons-png.flaticon.com/128/893/893322.png" class="icon-sm icon-black" alt="Theme">
+                <img src="assets/icons/palette.svg" class="icon-sm icon-black" alt="Theme">
             </button>
             <div class="fab-menu" id="fabThemeMenu">
                 <button class="fab-item" onclick="changeTheme('cyberpunk'); toggleThemeMenu();">
@@ -314,9 +326,10 @@
             </div>
         </div>
 
-        <script src="js/history.js?v=2"></script>
-        <script src="js/main.js?v=2" defer></script>
-        <script src="js/compresor.js?v=2" defer></script>
+        <script src="js/history.js?v=20"></script>
+        <script src="js/main.js?v=20" defer></script>
+        <script src="js/png_optimizer.js?v=20" defer></script>
+        <script src="js/compresor.js?v=20" defer></script>
 
         <script>
             if ('serviceWorker' in navigator) {

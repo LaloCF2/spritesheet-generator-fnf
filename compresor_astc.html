@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Compresor de Texturas ASTC | Spritesheet Generator FNF'</title>
+
+    <link rel="stylesheet" href="css/themes.css?v=20">
+    <link rel="stylesheet" href="css/base.css?v=20">
+    <link rel="stylesheet" href="css/components.css?v=20">
+    <link rel="stylesheet" href="css/windows.css?v=20">
+    <link rel="stylesheet" href="css/ui.css?v=20">
+    <script src="js/ui.js?v=20"></script>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SpriteGen FNF">
+    <link rel="apple-touch-icon" href="logo-192.png">
+
+    <!-- Arm astcenc WebAssembly Encoder & Decoder + ASTC Engine -->
+    <script src="js/astcenc_data.js?v=20"></script>
+    <script src="js/astcenc.js?v=20"></script>
+    <script src="js/astc_engine.js?v=20"></script>
+
+    <style>
+        #win-compresor-astc {
+            display: flex !important;
+        }
+
+        .psych-panel {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            max-height: none !important;
+            overflow: visible !important;
+            min-width: 0;
+        }
+
+        .panel-rango select {
+            width: 100%;
+            max-width: 100%;
+            text-overflow: ellipsis;
+        }
+
+        .panel-rango {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .panel-rango label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #ddd;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .panel-rango select {
+            background: rgba(10, 10, 20, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .panel-rango select:focus {
+            border-color: #b57cff;
+        }
+
+        .split-workspace {
+            display: flex;
+            gap: 20px;
+            width: 100%;
+        }
+
+        .astc-meta-box {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(181, 124, 255, 0.25);
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 10px;
+            text-align: center;
+        }
+
+        .astc-meta-item .m-title {
+            font-size: 0.7rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .astc-meta-item .m-value {
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #fff;
+            margin-top: 2px;
+        }
+
+        .preview-canvas-box {
+            background: repeating-conic-gradient(#333 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 10px;
+            max-height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .preview-canvas-box canvas {
+            max-width: 100%;
+            max-height: 260px;
+            object-fit: contain;
+            border-radius: 6px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .split-workspace {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- SISTEMA DE CARGA GLOBAL -->
+    <div id="globalLoader" class="global-loader">
+        <div class="loader-content">
+            <div class="ia-spinner"></div>
+            <p id="globalLoaderText"
+                style="color: white; font-weight: bold; margin-top: 15px; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">
+                Iniciando...</p>
+        </div>
+    </div>
+
+    <div class="glass-bg">
+        <div class="glass-blob blob-1"></div>
+        <div class="glass-blob blob-2"></div>
+        <div class="glass-blob blob-3"></div>
+        <div class="glass-blob blob-4"></div>
+    </div>
+
+    <div class="drag-overlay" id="dragOverlay">
+        <div class="drag-overlay-content">
+            <img src="assets/icons/astc.svg"
+                style="width: 80px; filter: brightness(0) invert(1); margin-bottom: 20px;"><br>
+            SUELTA EL ARCHIVO .ASTC AQUÍ
+        </div>
+    </div>
+
+    <div class="app-header">
+        <h1 class="app-title" onclick="location.reload()" style="cursor:pointer;" title="Recargar página">
+            <img src="logo-192.png" class="icon logo-icon" alt="Logo">
+            Spritesheet Generator FNF'
+        </h1>
+
+        <div class="window-nav">
+            <button class="win-btn" onclick="window.location.href='index.html'">
+                <img src="assets/icons/home.svg" class="icon" alt="Inicio">
+                Inicio
+            </button>
+            <button class="win-btn" onclick="window.location.href='astc.html'">
+                <img src="assets/icons/astc.svg" class="icon" alt="ASTC"
+                    style="filter: brightness(0) saturate(100%) invert(73%) sepia(50%) saturate(543%) hue-rotate(170deg) brightness(103%) contrast(101%);">
+                Estudio ASTC
+            </button>
+            <button class="win-btn active">
+                <img src="assets/icons/compress.svg" class="icon" alt="Compresor ASTC"
+                    style="filter: brightness(0) saturate(100%) invert(58%) sepia(56%) saturate(4171%) hue-rotate(244deg) brightness(102%) contrast(101%);">
+                Compresor ASTC
+            </button>
+        </div>
+    </div>
+
+    <div class="main-container" style="overflow-y: auto; max-height: calc(100vh - 80px); padding-bottom: 100px;">
+        <div class="tool-window shadow-pop"
+            style="animation-delay: 0.1s; max-width: 950px; margin: 0 auto; display:block;">
+            <div class="window-header">
+                <div class="window-title">
+                    <img src="assets/icons/compress.svg" class="icon" alt="Compresor"
+                        style="filter:invert(1)">
+                    Compresor de Texturas ASTC (Optimizador de Peso Móvil)
+                </div>
+            </div>
+
+            <div class="window-content active" id="win-compresor-astc">
+                <p style="color: #bbb; margin-bottom: 18px; font-size:0.92rem;">
+                    ¿Tienes una textura <b>.ASTC</b> que pesa demasiado? Súbela aquí para <b>recomprimirla</b> a un bloque ultra ligero (10×10 o 12×12) y limpiar píxeles transparentes, <b>reduciendo su peso drásticamente conservando el 100% de su resolución y compatibilidad con el juego</b>:
+                </p>
+
+                <!-- Input Upload (accept="*/*" para permitir navegar carpetas en Android) -->
+                <div style="display:flex; width: 100%; gap:10px; margin-bottom: 20px;">
+                    <input type="file" id="astcCompressUpload" class="hidden-file" accept="*/*">
+                    <button class="btn-pildora" id="btnUploadAstcMain"
+                        style="flex:1; padding: 15px; font-size: 1rem; background: #b57cff; color: #000; border:none; font-weight: 800; cursor: pointer; box-shadow: 0 4px 15px rgba(181, 124, 255, 0.35);"
+                        onclick="document.getElementById('astcCompressUpload').click();">
+                        <img src="assets/icons/astc.svg" class="icon icon-black"
+                            alt="Upload"> SELECCIONAR TEXTURA .ASTC
+                    </button>
+                </div>
+
+                <!-- Workspace Split (Initially hidden until ASTC is loaded) -->
+                <div id="compresorAstcWorkspace" class="split-workspace" style="display: none; align-items: stretch;">
+                    
+                    <!-- Panel Izquierdo: Configuración de Recompresión -->
+                    <div class="psych-panel" style="flex: 1;">
+                        <h3 style="color: var(--text); margin-top:0; display:flex; align-items:center; gap:8px;">
+                            <span>⚙️</span> Configuración de Recompresión
+                        </h3>
+                        <p style="font-size: 0.8rem; color:#aaa; margin-bottom: 14px;">
+                            Re-codifica los bloques ASTC a un formato más compacto sin alterar las dimensiones ni la escala.
+                        </p>
+
+                        <!-- Datos de la textura original -->
+                        <div class="astc-meta-box">
+                            <div class="astc-meta-item">
+                                <div class="m-title">Resolución</div>
+                                <div class="m-value" id="metaRes" style="color: #00e5ff;">-- × --</div>
+                            </div>
+                            <div class="astc-meta-item">
+                                <div class="m-title">Bloque Actual</div>
+                                <div class="m-value" id="metaBlock">--</div>
+                            </div>
+                            <div class="astc-meta-item">
+                                <div class="m-title">Bitrate Actual</div>
+                                <div class="m-value" id="metaBpp">-- bpp</div>
+                            </div>
+                        </div>
+
+                        <!-- Presets Rápidos -->
+                        <div style="background: rgba(255, 255, 255, 0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 14px;">
+                            <div style="font-size: 0.74rem; color: #aaa; margin-bottom: 6px; font-weight: 800; text-transform: uppercase;">
+                                ⚡ Presets Rápidos:
+                            </div>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button type="button" class="btn-pildora" id="btnPresetAstcBal"
+                                    style="padding: 6px 12px; font-size: 0.78rem; border-color: #00e5ff; color: #00e5ff; background: rgba(0,229,255,0.1); cursor: pointer;">
+                                    ⭐ Estándar (6×6)
+                                </button>
+                                <button type="button" class="btn-pildora" id="btnPresetAstc8"
+                                    style="padding: 6px 12px; font-size: 0.78rem; border-color: #00ff88; color: #00ff88; background: rgba(0,255,136,0.1); cursor: pointer;">
+                                    ⚖️ Balanceado (8×8)
+                                </button>
+                                <button type="button" class="btn-pildora" id="btnPresetAstcUltra"
+                                    style="padding: 6px 12px; font-size: 0.78rem; border-color: #b57cff; color: #b57cff; background: rgba(181,124,255,0.1); cursor: pointer;">
+                                    🚀 Ultra Ligero (10×10)
+                                </button>
+                                <button type="button" class="btn-pildora" id="btnPresetAstcMax"
+                                    style="padding: 6px 12px; font-size: 0.78rem; border-color: #ffaa00; color: #ffaa00; background: rgba(255,170,0,0.1); cursor: pointer;">
+                                    ⚡ Máximo Ahorro (12×12)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Selector de Bloque -->
+                        <div class="panel-rango">
+                            <label for="selAstcTargetBlock">
+                                <span>🧱</span> Tamaño de Bloque Objetivo (Arm astcenc):
+                            </label>
+                            <select id="selAstcTargetBlock">
+                                <option value="6x6" selected>6×6 (3.56 bpp - Estándar Psych Mobile Oficial Recomendado)</option>
+                                <option value="8x8">8×8 (2.00 bpp - Ahorro Balanceado Arm: -44% peso sin pérdida)</option>
+                                <option value="10x10">10×10 (1.28 bpp - Ultra Ligero para fondos/efectos)</option>
+                                <option value="12x12">12×12 (0.89 bpp - Peso Mínimo Absoluto: Fondos estáticos)</option>
+                            </select>
+                        </div>
+
+                        <!-- Calidad -->
+                        <div class="panel-rango">
+                            <label for="selAstcQuality">
+                                <span>⚡</span> Calidad de Codificación Arm astcenc:
+                            </label>
+                            <select id="selAstcQuality">
+                                <option value="thorough" selected>Exhaustivo (Thorough - Recomendado Arm: Elimina artefactos en bordes)</option>
+                                <option value="exhaustive">Exhaustive (100% Búsqueda exhaustiva máxima)</option>
+                                <option value="medium">Equilibrado (Medium - Proceso más veloz)</option>
+                                <option value="fast">Rápido (Fast - Borradores rápidos)</option>
+                            </select>
+                        </div>
+
+                        <!-- Limpieza de Alpha y Sangrado de Bordes -->
+                        <div style="background: rgba(0, 229, 255, 0.05); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(0, 229, 255, 0.25); margin-bottom: 16px;">
+                            <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.85rem; color: white;">
+                                <input type="checkbox" id="chkCleanAlphaAstc" checked style="accent-color: #00e5ff; width: 17px; height: 17px; cursor: pointer;">
+                                <span>🧹 <b>Limpieza de Alpha y Sangrado de Bordes (Color Bleeding)</b></span>
+                            </label>
+                            <span style="font-size: 0.72rem; color: #ccc; margin-left: 25px; display: block; margin-top: 3px;">
+                                Elimina residuos invisibles de alpha (&le; 4) y extiende el color del contorno hacia píxeles adyacentes para que el motor del juego nunca dibuje rellenos distorsionados.
+                            </span>
+                        </div>
+
+                        <button class="btn-pildora" id="btnRunAstcCompressor"
+                            style="width:100%; padding: 13px; font-weight: 800; font-size: 0.95rem; background: linear-gradient(135deg, #b57cff, #00ff88); color: black; border:none; cursor: pointer; box-shadow: 0 4px 15px rgba(0,255,136,0.3);">
+                            <img src="assets/icons/bolt.svg" class="icon icon-black"
+                                alt="Procesar"> INICIAR COMPRESIÓN ASTC
+                        </button>
+                    </div>
+
+                    <!-- Panel Derecho: Resultados y Vista Previa -->
+                    <div class="psych-panel" style="flex: 1; text-align: center; border-color: #b57cff; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <h3 style="color: var(--text); margin-top:0;">📊 Resultados de Compresión</h3>
+
+                            <div style="display:flex; justify-content: space-around; margin: 16px 0; background: rgba(0,0,0,0.25); padding: 12px; border-radius: 10px;">
+                                <div>
+                                    <div style="font-size: 0.75rem; color:#aaa; text-transform: uppercase;">Peso Original</div>
+                                    <div id="txtAstcOrigSize" style="font-size: 1.4rem; font-weight:bold; color:#ff4d88; margin-top:4px;">--- KB</div>
+                                </div>
+                                <div style="border-left: 1px solid rgba(255,255,255,0.1); margin: 0 5px;"></div>
+                                <div>
+                                    <div style="font-size: 0.75rem; color:#aaa; text-transform: uppercase;">Peso Optimizado</div>
+                                    <div id="txtAstcNewSize" style="font-size: 1.4rem; font-weight:bold; color:#00ff88; margin-top:4px;">--- KB</div>
+                                </div>
+                            </div>
+
+                            <div id="boxSavingsPercent" style="display:none; margin-bottom: 12px; font-size: 0.95rem; font-weight: 800; color: #00ff88; background: rgba(0,255,136,0.1); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(0,255,136,0.3);">
+                                🚀 Ahorro: --% más ligero
+                            </div>
+
+                            <!-- Vista Previa de la Textura -->
+                            <div style="font-size: 0.78rem; color:#ccc; margin-bottom: 6px; font-weight:bold; text-align:left;">
+                                Vista Previa de Textura (Resolución 100% Intacta):
+                            </div>
+                            <div class="preview-canvas-box square-preview">
+                                <canvas id="canvasAstcPreview"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Botón de Descarga Directa .ASTC -->
+                        <div style="margin-top: 18px;">
+                            <button class="btn-pildora" id="btnDownloadCompressedAstc"
+                                style="width:100%; display:none; background: linear-gradient(135deg, #00e5ff, #00ff88); color:black; font-weight: 800; padding: 13px; border:none; font-size: 0.95rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,229,255,0.4);">
+                                <img src="assets/icons/download.svg" class="icon icon-black"
+                                    alt="Bajar"> DESCARGAR .ASTC OPTIMIZADO
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL HISTORIAL -->
+    <div class="overlay-modal" id="historyModal" style="display:none;">
+        <div class="modal-box">
+            <h2 class="modal-title"><img src="assets/icons/history.svg"
+                    style="width:30px; filter:brightness(0) invert(1);"> Historial de sesiones</h2>
+            <div class="modal-body" id="historyModalContent"></div>
+            <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
+                onclick="closeHistoryModal()">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- Theme Modal -->
+    <div class="overlay-modal" id="themeModal" style="display: none;">
+        <div class="modal-content">
+            <h2 class="modal-title"><img src="assets/icons/palette.svg"
+                    style="width:30px; filter:brightness(0) invert(1);"> Personalizar Tema</h2>
+            <div class="modal-body">
+                <p>Elige tu color de acento favorito:</p>
+                <div class="theme-colors">
+                    <div class="color-btn" style="background: #00e5ff" onclick="setThemeColor('cyan')"></div>
+                    <div class="color-btn" style="background: #ff007f" onclick="setThemeColor('pink')"></div>
+                    <div class="color-btn" style="background: #a800ff" onclick="setThemeColor('purple')"></div>
+                    <div class="color-btn" style="background: #00ff88" onclick="setThemeColor('green')"></div>
+                    <div class="color-btn" style="background: #ffaa00" onclick="setThemeColor('orange')"></div>
+                </div>
+            </div>
+            <button class="btn-pildora btn-secundario" style="width:100%; margin-top:20px;"
+                onclick="closeThemeModal()">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- FAB WRAPPER: MODO OSCURO -->
+    <div class="fab-wrap-dark">
+        <button class="fab-btn darkmode-btn" onclick="toggleDarkMode()" title="Modo Oscuro/Claro">
+            <img src="assets/icons/moon.svg" id="darkModeIcon"
+                class="icon-sm icon-black" alt="Dark Mode">
+        </button>
+    </div>
+
+    <!-- FAB WRAPPER: HISTORIAL -->
+    <div class="fab-wrap-history">
+        <button class="fab-btn history-btn" onclick="showHistoryModal()" title="Historial / Autoguardado"
+            style="background: rgba(255,170,0,0.6);">
+            <img src="assets/icons/history.svg" class="icon-sm icon-black"
+                alt="History">
+        </button>
+    </div>
+
+    <!-- FAB WRAPPER: TEMA -->
+    <div class="fab-wrap-theme">
+        <button class="fab-btn theme-btn" onclick="toggleThemeMenu()" title="Cambiar Tema">
+            <img src="assets/icons/palette.svg" class="icon-sm icon-black" alt="Theme">
+        </button>
+        <div class="fab-menu" id="fabThemeMenu">
+            <button class="fab-item" onclick="changeTheme('cyberpunk'); toggleThemeMenu();">
+                <span class="fab-color-dot" style="background: #f1a9d4;"></span> Pastel (Predeterminado)
+            </button>
+            <button class="fab-item" onclick="changeTheme('psych'); toggleThemeMenu();">
+                <span class="fab-color-dot" style="background: #aaff00;"></span> Tema Psych
+            </button>
+            <button class="fab-item" onclick="changeTheme('bf'); toggleThemeMenu();">
+                <span class="fab-color-dot" style="background: #31b0d1;"></span> Tema BF
+            </button>
+        </div>
+    </div>
+
+    <div class="overlay-modal" id="changelogModal" style="display: none;">
+        <div class="modal-box modal-box-changelog"></div>
+    </div>
+
+    <script src="js/history.js?v=20"></script>
+    <script src="js/main.js?v=20" defer></script>
+    <script src="js/compresor_astc.js?v=20" defer></script>
+    <script>
+        window.addEventListener("DOMContentLoaded", () => {
+            appMode = "ASTC";
+            if (typeof toggleNavButtons === "function") toggleNavButtons();
+            if (typeof openWindow === "function") openWindow("win-compresor-astc");
+        });
+    </script>
+</body>
+</html>
