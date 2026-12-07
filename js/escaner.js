@@ -195,116 +195,426 @@ function dibujarContornos() {
     } catch (e) { console.error("Error al dibujar:", e); }
 }
 
-function clearAllScan() { spritesDetectados = []; selScanIdx = -1; dibujarContornos(); }
+function clearAllScan() { spritesDetectados = []; selScanIdx = -1; dibujarContornos(); if (typeof renderFilasScan === "function") renderFilasScan(); }
+
+// ==========================================
+// ESCÁNER AUTOMÁTICO (preciso)
+//  1. Máscara de píxeles visibles (alfa ≥ "Cortador de sombras").
+//  2. Une las piezas que están a N px o menos (1-10, o el magnetismo avanzado) midiendo
+//     píxel contra píxel, no cajas: dos frames vecinos cuyas cajas se enciman ya no se mezclan.
+//  3. Pedacitos sueltos (brillos, gotas, chispas) se pegan al frame más cercano.
+//  4. Ordena por filas (arriba → abajo) y cada fila de izquierda a derecha, con nombre por fila.
+// ==========================================
+const SCAN_FILA_NOMBRES = ['idle', 'singLEFT', 'singDOWN', 'singUP', 'singRIGHT', 'singLEFTmiss', 'singDOWNmiss', 'singUPmiss', 'singRIGHTmiss', 'hey', 'danceLeft', 'danceRight', 'hurt', 'dodge', 'pre-attack', 'attack'];
+
+function scanSeparacion() {
+    const s = document.getElementById('sliderUnion');
+    return Math.max(0, parseInt(s && s.value, 10) || 0);
+}
+
+function marcarChipsSeparacion() {
+    const n = scanSeparacion();
+    document.querySelectorAll('#scanSepChips [data-sep]').forEach(b => b.classList.toggle('sel', +b.dataset.sep === n));
+}
+
+function marcarChipsMargen() {
+    const p = document.getElementById('sliderPad');
+    const n = parseInt(p && p.value, 10) || 0;
+    document.querySelectorAll('#scanPadChips [data-pad]').forEach(b => b.classList.toggle('sel', +b.dataset.pad === n));
+}
+
+// Componentes conectados con tolerancia N: se dilata la máscara N px hacia la derecha y hacia abajo
+// (dos piezas con un hueco de g ≤ N píxeles quedan unidas) y se etiqueta con 8 vecinos.
+async function detectarIslasPrecisas(pixeles, w, h, umbral, N, progreso) {
+    const opaco = new Uint8Array(w * h);
+    for (let i = 0, j = 3; i < opaco.length; i++, j += 4) if (pixeles[j] >= umbral) opaco[i] = 1;
+
+    let mask = opaco;
+    if (N > 0) {
+        // dilatación horizontal (derecha N) con ventana deslizante
+        const tmp = new Uint8Array(w * h);
+        for (let y = 0; y < h; y++) {
+            const o = y * w; let ultimo = -1e9;
+            for (let x = 0; x < w; x++) {
+                if (opaco[o + x]) ultimo = x;
+                if (x - ultimo <= N) tmp[o + x] = 1;
+            }
+        }
+        // dilatación vertical (abajo N)
+        mask = new Uint8Array(w * h);
+        for (let x = 0; x < w; x++) {
+            let ultimo = -1e9;
+            for (let y = 0, o = x; y < h; y++, o += w) {
+                if (tmp[o]) ultimo = y;
+                if (y - ultimo <= N) mask[o] = 1;
+            }
+        }
+    }
+
+    const islas = [];
+    let cola = new Int32Array(1 << 16);
+    let t0 = performance.now();
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const i0 = y * w + x;
+            if (mask[i0] !== 1) continue;
+            mask[i0] = 2;
+            let head = 0, tail = 0;
+            cola[tail++] = i0;
+            let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1, px = 0;
+            while (head < tail) {
+                const i = cola[head++];
+                const cx = i % w, cy = (i - cx) / w;
+                if (opaco[i]) {
+                    px++;
+                    if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+                    if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+                }
+                for (let dy = -1; dy <= 1; dy++) {
+                    const ny = cy + dy; if (ny < 0 || ny >= h) continue;
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = cx + dx; if (nx < 0 || nx >= w) continue;
+                        const ni = ny * w + nx;
+                        if (mask[ni] === 1) {
+                            mask[ni] = 2;
+                            if (tail >= cola.length) { const c2 = new Int32Array(cola.length * 2); c2.set(cola); cola = c2; }
+                            cola[tail++] = ni;
+                        }
+                    }
+                }
+            }
+            if (px > 0) islas.push({ minX, minY, maxX, maxY, px });
+        }
+        if (performance.now() - t0 > 60) {
+            if (progreso) progreso(y / h);
+            await new Promise(r => requestAnimationFrame(r));
+            t0 = performance.now();
+        }
+    }
+    return islas;
+}
+
+// Une cajas que casi se tapan por completo (una pieza dentro de otra) — no las que solo se rozan
+function unirContenidas(cajas) {
+    let cambio = true, guard = 0;
+    while (cambio && guard++ < 20) {
+        cambio = false;
+        cajas.sort((a, b) => a.minX - b.minX);
+        for (let i = 0; i < cajas.length; i++) {
+            const a = cajas[i]; if (!a) continue;
+            for (let j = i + 1; j < cajas.length; j++) {
+                const b = cajas[j]; if (!b) continue;
+                if (b.minX > a.maxX) break;
+                const ix = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) + 1;
+                const iy = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) + 1;
+                if (ix <= 0 || iy <= 0) continue;
+                const areaA = (a.maxX - a.minX + 1) * (a.maxY - a.minY + 1);
+                const areaB = (b.maxX - b.minX + 1) * (b.maxY - b.minY + 1);
+                if (ix * iy >= 0.6 * Math.min(areaA, areaB)) {
+                    a.minX = Math.min(a.minX, b.minX); a.maxX = Math.max(a.maxX, b.maxX);
+                    a.minY = Math.min(a.minY, b.minY); a.maxY = Math.max(a.maxY, b.maxY);
+                    a.px += b.px; cajas[j] = null; cambio = true;
+                }
+            }
+        }
+        cajas = cajas.filter(Boolean);
+    }
+    return cajas;
+}
+
+// Pedacitos (mucho más chicos que un frame normal) se pegan al frame más cercano
+function pegarPedacitos(cajas, N) {
+    if (cajas.length < 3) return cajas;
+    const pxs = cajas.map(c => c.px).sort((a, b) => a - b);
+    const med = pxs[Math.floor(pxs.length / 2)];
+    const areaDe = (c) => (c.maxX - c.minX + 1) * (c.maxY - c.minY + 1);
+    const areas = cajas.map(areaDe).sort((a, b) => a - b);
+    const medArea = areas[Math.floor(areas.length / 2)];
+    const esPedacito = (c) => c.px < med * 0.015 && areaDe(c) < medArea * 0.05;
+    const grandes = cajas.filter(c => !esPedacito(c));
+    if (!grandes.length) return cajas;
+    const radio = Math.max(16, N * 4);
+    const sueltos = [];
+    for (const c of cajas) {
+        if (!esPedacito(c)) continue;
+        let mejor = null, md = Infinity;
+        for (const g of grandes) {
+            const dx = Math.max(0, g.minX - c.maxX, c.minX - g.maxX);
+            const dy = Math.max(0, g.minY - c.maxY, c.minY - g.maxY);
+            const d = Math.max(dx, dy);
+            if (d < md) { md = d; mejor = g; }
+        }
+        if (mejor && md <= radio) {
+            mejor.minX = Math.min(mejor.minX, c.minX); mejor.maxX = Math.max(mejor.maxX, c.maxX);
+            mejor.minY = Math.min(mejor.minY, c.minY); mejor.maxY = Math.max(mejor.maxY, c.maxY);
+            mejor.px += c.px;
+        } else if (c.px >= 4 && c.maxX - c.minX >= 2 && c.maxY - c.minY >= 2) sueltos.push(c);
+    }
+    return grandes.concat(sueltos);
+}
+
+// Agrupa en filas: un frame entra a una fila si comparte al menos la mitad de su alto con ella
+function agruparFilas(cajas) {
+    const orden = cajas.slice().sort((a, b) => (a.y + a.h / 2) - (b.y + b.h / 2));
+    const filas = [];
+    for (const c of orden) {
+        let mejor = null, mejorSol = 0;
+        for (const f of filas) {
+            const sol = Math.min(f.y1, c.y + c.h) - Math.max(f.y0, c.y);
+            const ref = Math.min(c.h, f.hMed);
+            if (sol >= ref * 0.5 && sol > mejorSol) { mejor = f; mejorSol = sol; }
+        }
+        if (mejor) {
+            mejor.items.push(c);
+            mejor.y0 = Math.min(mejor.y0, c.y); mejor.y1 = Math.max(mejor.y1, c.y + c.h);
+            const hs = mejor.items.map(i => i.h).sort((a, b) => a - b);
+            mejor.hMed = hs[Math.floor(hs.length / 2)];
+        } else filas.push({ items: [c], y0: c.y, y1: c.y + c.h, hMed: c.h });
+    }
+    filas.sort((a, b) => a.y0 - b.y0);
+    filas.forEach(f => f.items.sort((a, b) => a.x - b.x));
+    return filas;
+}
+
+function nombreFilaPorDefecto(i, total) {
+    const base = (document.getElementById('txtScanPrefix') || {}).value;
+    const pref = (base || '').trim();
+    if (pref) return total > 1 ? `${pref}${i + 1}` : pref;
+    return `fila${i + 1}`;
+}
+
+function aplicarNombresScan() {
+    const modo = (document.getElementById('selScanNaming') || {}).value || 'rows';
+    const filas = Math.max(0, ...spritesDetectados.map(s => (s._fila || 0) + 1));
+    if (!window.scanFilaNombres) window.scanFilaNombres = [];
+    spritesDetectados.forEach(s => {
+        const f = s._fila || 0;
+        const nom = modo === 'single'
+            ? (((document.getElementById('txtScanPrefix') || {}).value || '').trim() || 'frame_')
+            : (window.scanFilaNombres[f] || nombreFilaPorDefecto(f, filas));
+        let limpio = nom.replace(/[<>&"]/g, '_');
+        if (/\d$/.test(limpio)) limpio += '_';   // "fila1" -> "fila1_0000" (el número de fila no se confunde con el del frame)
+        s.name = limpio + '0000';
+    });
+    autoRenumerar();
+    renderFilasScan();
+    dibujarContornos();
+    if (typeof actualizarDropdownFiltros === 'function') actualizarDropdownFiltros();
+    if (typeof renderTimelineSecuenciador === 'function') renderTimelineSecuenciador();
+    if (typeof window.autoSaveHistory === 'function') window.autoSaveHistory();
+}
+
+function renderFilasScan() {
+    const box = document.getElementById('scanRowsPanel');
+    if (!box) return;
+    const modo = (document.getElementById('selScanNaming') || {}).value || 'rows';
+    const conFila = spritesDetectados.filter(s => s._fila !== undefined);
+    if (!conFila.length || modo !== 'rows') { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const n = Math.max(...conFila.map(s => s._fila)) + 1;
+    const cuenta = new Array(n).fill(0);
+    conFila.forEach(s => cuenta[s._fila]++);
+    if (!window.scanFilaNombres) window.scanFilaNombres = [];
+    const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const nombreDeFila = (i) => { const s = conFila.find(q => q._fila === i); return s ? s.name.replace(/\d+$/, '').replace(/(\d)_$/, '$1') : nombreFilaPorDefecto(i, n); };
+    box.style.display = '';
+    box.innerHTML = `<div class="scan-rows-head"><b>${n} fila${n > 1 ? 's' : ''} detectada${n > 1 ? 's' : ''}</b><small>Cada fila es una animación (de izquierda a derecha). Ponle su nombre:</small></div>` +
+        `<datalist id="scanNombresFNF">${SCAN_FILA_NOMBRES.map(x => `<option value="${x}">`).join('')}</datalist>` +
+        Array.from({ length: n }, (_, i) => `<label class="scan-row"><span class="scan-row-n">${i + 1}</span>` +
+            `<input type="text" list="scanNombresFNF" data-fila="${i}" value="${esc(nombreDeFila(i))}" spellcheck="false">` +
+            `<small>${cuenta[i]} frame${cuenta[i] === 1 ? '' : 's'}</small></label>`).join('');
+}
 
 document.getElementById('btnProcesar')?.addEventListener('click', () => {
     showLoader("EJECUTANDO ESCANER", "Iniciando escaner...");
 
-    setTimeout(() => {
-        ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(imgOriginal, 0, 0);
-        const w = canvas.width; const h = canvas.height;
-        const pixeles = ctx.getImageData(0, 0, w, h).data; const visitados = new Uint8Array(w * h);
-        let islasRaw = []; let umbralAlpha = parseInt(document.getElementById('sliderCorte').value); let y = 0;
+    setTimeout(async () => {
+        try {
+            ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(imgOriginal, 0, 0);
+            const w = canvas.width, h = canvas.height;
+            const pixeles = ctx.getImageData(0, 0, w, h).data;
+            const umbralAlpha = parseInt(document.getElementById('sliderCorte').value, 10) || 1;
+            const N = scanSeparacion();
+            const txt = document.getElementById('globalLoaderText');
+            const progreso = (p) => {
+                if (txt) txt.innerHTML = `<div style="font-size:0.9rem; color:#aaa; margin-bottom:5px;">Analizando Imagen...</div><div style="font-size:2.5rem; font-weight:900; color:var(--accent); text-shadow: 0 0 10px rgba(0,229,255,0.5);">${Math.floor(p * 100)}%</div><div style="font-size:0.8rem; color:#ff4d88; margin-top:5px;">Separando frames (une piezas a ${N} px o menos).</div>`;
+            };
+            progreso(0);
+            let cajas = await detectarIslasPrecisas(pixeles, w, h, umbralAlpha, N, progreso);
+            cajas = unirContenidas(cajas);
+            const chkPed = document.getElementById('chkScanSpecks');
+            if (!chkPed || chkPed.checked) cajas = pegarPedacitos(cajas, N);
+            cajas = unirContenidas(cajas);
+            cajas = cajas.filter(c => c.px >= 4 && (c.maxX - c.minX) >= 2 && (c.maxY - c.minY) >= 2);
 
-        function procesarChunk() {
-            let limite = Math.min(y + 40, h);
-            for (; y < limite; y++) {
-                for (let x = 0; x < w; x++) {
-                    let idx = y * w + x;
-                    if (pixeles[idx * 4 + 3] >= umbralAlpha && !visitados[idx]) {
-                        let minX = x, maxX = x, minY = y, maxY = y; let cola = [x, y]; visitados[idx] = 1; let head = 0; let pixCount = 0;
-                        while (head < cola.length) {
-                            let cx = cola[head++]; let cy = cola[head++]; pixCount++;
-                            const vecinos = [[cx, cy + 1], [cx + 1, cy], [cx, cy - 1], [cx - 1, cy], [cx + 1, cy + 1], [cx - 1, cy - 1], [cx + 1, cy - 1], [cx - 1, cy + 1]];
-                            for (const [nx, ny] of vecinos) {
-                                if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-                                    let nIdx = ny * w + nx;
-                                    if (!visitados[nIdx] && pixeles[nIdx * 4 + 3] >= umbralAlpha) { visitados[nIdx] = 1; cola.push(nx, ny); if (nx < minX) minX = nx; if (nx > maxX) maxX = nx; if (ny < minY) minY = ny; if (ny > maxY) maxY = ny; }
-                                }
-                            }
-                        }
-                        if (pixCount >= 4 && (maxX - minX) >= 2 && (maxY - minY) >= 2) { islasRaw.push({ minX, maxX, minY, maxY }); }
-                    }
-                }
-            }
-            if (y < h) {
-                let porcentaje = Math.floor((y / h) * 100);
-                document.getElementById('globalLoaderText').innerHTML = `<div style="font-size:0.9rem; color:#aaa; margin-bottom:5px;">Analizando Imagen...</div><div style="font-size:2.5rem; font-weight:900; color:var(--accent); text-shadow: 0 0 10px rgba(0,229,255,0.5);">${porcentaje}%</div><div style="font-size:0.8rem; color:#ff4d88; margin-top:5px;">Separando frames.</div>`;
-                requestAnimationFrame(procesarChunk);
-            } else {
-                document.getElementById('globalLoaderText').innerHTML = `<div style="font-size:1.2rem; font-weight:bold; color:var(--accent-gold);">¡Análisis Completado!</div><div style="font-size:0.8rem; color:#aaa; margin-top:5px;">Procesando coordenadas finales...</div>`;
-                setTimeout(faseFinal, 50);
-            }
+            const pad = parseInt(document.getElementById('sliderPad').value, 10) || 0;
+            const frames = cajas.map(isla => {
+                const x0 = Math.max(0, isla.minX - pad), x1 = Math.min(w - 1, isla.maxX + pad);
+                const y0 = Math.max(0, isla.minY - pad), y1 = Math.min(h - 1, isla.maxY + pad);
+                const fw = x1 - x0 + 1, fh = y1 - y0 + 1;
+                return { name: 'frame_0000', x: x0, y: y0, w: fw, h: fh, frameX: 0, frameY: 0, frameWidth: fw, frameHeight: fh, angle: 0 };
+            });
+            const filas = agruparFilas(frames);
+            spritesDetectados = [];
+            filas.forEach((f, i) => f.items.forEach(s => { s._fila = i; spritesDetectados.push(s); }));
+            window.scanFilaNombres = [];
+            selScanIdx = -1;
+            aplicarNombresScan();
+            if (window.UI) window.UI.log('ok', `Escáner: ${spritesDetectados.length} frames en ${filas.length} fila${filas.length === 1 ? '' : 's'} (piezas unidas a ${N} px o menos, margen ${pad} px).`);
+            finalizarCargaGeneral('SCAN');
+        } catch (error) {
+            console.error("Error en el motor:", error);
+            ocultarCargaGlobal();
+            alert("❌ Hubo un error de cálculo procesando los datos. Detalle: " + error.message);
         }
-
-        function faseFinal() {
-            try {
-                let dist = parseInt(document.getElementById('sliderUnion').value) || 0;
-
-                let merged = [];
-                for (let r of islasRaw) {
-                    let overlapIdx = -1;
-                    for (let i = 0; i < merged.length; i++) {
-                        let m = merged[i];
-                        let dx = Math.max(0, m.minX - r.maxX, r.minX - m.maxX);
-                        let dy = Math.max(0, m.minY - r.maxY, r.minY - m.maxY);
-                        if (Math.max(dx, dy) <= dist) { overlapIdx = i; break; }
-                    }
-                    if (overlapIdx !== -1) {
-                        let m = merged[overlapIdx];
-                        m.minX = Math.min(m.minX, r.minX); m.maxX = Math.max(m.maxX, r.maxX);
-                        m.minY = Math.min(m.minY, r.minY); m.maxY = Math.max(m.maxY, r.maxY);
-                    } else {
-                        merged.push({ ...r });
-                    }
-                }
-
-                let fusion = true;
-                while (fusion) {
-                    fusion = false;
-                    let nextMerged = [];
-                    for (let r of merged) {
-                        let overlapIdx = -1;
-                        for (let i = 0; i < nextMerged.length; i++) {
-                            let m = nextMerged[i];
-                            let dx = Math.max(0, m.minX - r.maxX, r.minX - m.maxX);
-                            let dy = Math.max(0, m.minY - r.maxY, r.minY - m.maxY);
-                            if (Math.max(dx, dy) <= dist) { overlapIdx = i; break; }
-                        }
-                        if (overlapIdx !== -1) {
-                            let m = nextMerged[overlapIdx];
-                            m.minX = Math.min(m.minX, r.minX); m.maxX = Math.max(m.maxX, r.maxX);
-                            m.minY = Math.min(m.minY, r.minY); m.maxY = Math.max(m.maxY, r.maxY);
-                            fusion = true;
-                        } else {
-                            nextMerged.push({ ...r });
-                        }
-                    }
-                    merged = nextMerged;
-                }
-
-                let pad = parseInt(document.getElementById('sliderPad').value) || 0;
-                spritesDetectados = merged.map((isla) => {
-                    let finalMinX = Math.max(0, isla.minX - pad); let finalMaxX = Math.min(w - 1, isla.maxX + pad);
-                    let finalMinY = Math.max(0, isla.minY - pad); let finalMaxY = Math.min(h - 1, isla.maxY + pad);
-                    let fw = finalMaxX - finalMinX + 1; let fh = finalMaxY - finalMinY + 1;
-                    return { name: `frame_0000`, x: finalMinX, y: finalMinY, w: fw, h: fh, frameX: 0, frameY: 0, frameWidth: fw, frameHeight: fh, angle: 0 };
-                });
-
-                spritesDetectados.sort((a, b) => (a.y - b.y) || (a.x - b.x));
-                selScanIdx = -1; autoRenumerar();
-                finalizarCargaGeneral('SCAN');
-
-            } catch (error) {
-                console.error("Error en el motor:", error);
-                ocultarCargaGlobal();
-                alert("❌ Hubo un error de cálculo procesando los datos. Detalle: " + error.message);
-            }
-        }
-
-        requestAnimationFrame(procesarChunk);
     }, 150);
 });
+
+// ==========================================
+// IMPORTAR IMÁGENES SUELTAS O UN .ZIP
+//  Cada imagen es un frame; su nombre de archivo es el nombre del frame
+//  (idle0003.png -> idle0003; carpeta "idle/0003.png" -> idle0003).
+//  Se recorta el espacio vacío guardando frameX/frameY para que la animación no se mueva,
+//  los frames idénticos se reutilizan y se arma un spritesheet listo para el XML.
+// ==========================================
+function ordenNatural(a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); }
+
+async function leerSueltas(files) {
+    const out = [];
+    const esImg = (n) => /\.(png|jpe?g|webp|gif|bmp)$/i.test(n);
+    for (const f of files) {
+        if (/\.zip$/i.test(f.name)) {
+            if (typeof JSZip === 'undefined') throw new Error('No se pudo abrir el .zip (falta JSZip).');
+            const zip = await JSZip.loadAsync(f);
+            const entries = Object.values(zip.files).filter(e => !e.dir && esImg(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name));
+            for (const e of entries) out.push({ ruta: e.name, blob: await e.async('blob') });
+        } else if (esImg(f.name)) out.push({ ruta: f.webkitRelativePath || f.name, blob: f });
+    }
+    out.sort((a, b) => ordenNatural(a.ruta, b.ruta));
+    return out;
+}
+
+function nombreDeRuta(ruta) {
+    const partes = ruta.split('/');
+    let base = partes.pop().replace(/\.[^.]+$/, '');
+    const carpeta = partes.length ? partes[partes.length - 1] : '';
+    if (/^\d+$/.test(base) && carpeta) base = carpeta + base;   // idle/0001.png -> idle0001
+    return base.replace(/[<>&"]/g, '_').trim() || 'frame';
+}
+
+async function importarSueltas(files) {
+    mostrarCargaGlobal('Leyendo imágenes...');
+    try {
+        const lista = await leerSueltas(files);
+        if (!lista.length) { ocultarCargaGlobal(); alert('❌ No encontré imágenes (PNG/JPG/WEBP) en lo que subiste.'); return; }
+        const frames = [];
+        const unicos = [];
+        const porHash = new Map();
+        for (let i = 0; i < lista.length; i++) {
+            if (i % 8 === 0) { showLoader('IMPORTANDO', `Recortando ${i + 1} / ${lista.length}...`); await new Promise(r => setTimeout(r, 0)); }
+            const bmp = await createImageBitmap(lista[i].blob);
+            const W = bmp.width, H = bmp.height;
+            const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+            const g = cv.getContext('2d', { willReadFrequently: true });
+            g.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+            const d = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer);
+            let x0 = W, y0 = H, x1 = -1, y1 = -1;
+            for (let y = 0; y < H; y++) for (let x = 0, o = y * W; x < W; x++) if (d[o + x] >>> 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            if (x1 < 0) { x0 = 0; y0 = 0; x1 = 0; y1 = 0; }
+            const tw = x1 - x0 + 1, th = y1 - y0 + 1;
+            const t = document.createElement('canvas'); t.width = tw; t.height = th;
+            const tg = t.getContext('2d', { willReadFrequently: true });
+            tg.drawImage(cv, x0, y0, tw, th, 0, 0, tw, th);
+            const td = new Uint32Array(tg.getImageData(0, 0, tw, th).data.buffer);
+            let h1 = 0x811c9dc5 ^ tw, h2 = th;
+            for (let k = 0; k < td.length; k++) { const v = td[k] >>> 24 ? td[k] : 0; h1 = Math.imul(h1 ^ v, 16777619); h2 = (Math.imul(h2 + v, 2246822519) ^ (h2 >>> 13)) >>> 0; }
+            const clave = tw + 'x' + th + ':' + (h1 >>> 0) + ':' + h2;
+            let u = -1;
+            for (const c of (porHash.get(clave) || [])) {
+                const o = unicos[c].data; let igual = o.length === td.length;
+                for (let k = 0; igual && k < td.length; k++) if ((o[k] >>> 24 ? o[k] : 0) !== (td[k] >>> 24 ? td[k] : 0)) igual = false;
+                if (igual) { u = c; break; }
+            }
+            if (u < 0) { u = unicos.length; unicos.push({ canvas: t, w: tw, h: th, data: td }); porHash.set(clave, (porHash.get(clave) || []).concat(u)); }
+            frames.push({ name: nombreDeRuta(lista[i].ruta), u, left: x0, top: y0, w: tw, h: th, W, H });
+        }
+
+        // Empaquetado por estantes (de mayor a menor alto) en una hoja casi cuadrada
+        const PAD = 2;
+        const area = unicos.reduce((s, q) => s + (q.w + PAD) * (q.h + PAD), 0);
+        const ancho = Math.max(Math.max(...unicos.map(q => q.w)), Math.ceil(Math.sqrt(area) * 1.1));
+        const orden = unicos.map((q, i) => i).sort((a, b) => unicos[b].h - unicos[a].h);
+        let x = 0, y = 0, altoFila = 0, W = 0;
+        const pos = new Array(unicos.length);
+        for (const i of orden) {
+            const q = unicos[i];
+            if (x > 0 && x + q.w > ancho) { x = 0; y += altoFila + PAD; altoFila = 0; }
+            pos[i] = { x, y };
+            x += q.w + PAD; altoFila = Math.max(altoFila, q.h); W = Math.max(W, x - PAD);
+        }
+        const H = y + altoFila;
+        if (W > 16384 || H > 16384) throw new Error(`La hoja quedaría de ${W}×${H} px (máximo 16384). Sube menos imágenes o más pequeñas.`);
+        const hoja = document.createElement('canvas'); hoja.width = Math.max(1, W); hoja.height = Math.max(1, H);
+        const hg = hoja.getContext('2d');
+        unicos.forEach((q, i) => hg.drawImage(q.canvas, pos[i].x, pos[i].y));
+        const blob = await new Promise(r => hoja.toBlob(r, 'image/png'));
+        const nombreZip = files.length === 1 && /\.zip$/i.test(files[0].name) ? files[0].name.replace(/\.zip$/i, '') : (frames[0].name.replace(/\d+$/, '') || 'sueltas');
+        const file = new File([blob], nombreZip + '.png', { type: 'image/png' });
+
+        loadMainImage(file, () => {
+            spritesDetectados = frames.map(f => ({
+                name: f.name, x: pos[f.u].x, y: pos[f.u].y, w: f.w, h: f.h,
+                frameX: -f.left, frameY: -f.top, frameWidth: f.W, frameHeight: f.H, angle: 0
+            }));
+            // Nombres al estilo Sparrow: prefijo + 4 dígitos (idle1 -> idle0000 en orden)
+            autoRenumerar();
+            window.spritesOriginales = spritesDetectados.map(s => ({ ...s }));
+            let btn = document.getElementById('btnProcesar'); if (btn) btn.style.display = 'flex';
+            renderFilasScan();
+            const anims = new Set(spritesDetectados.map(s => s.name.replace(/\d+$/, ''))).size;
+            if (window.UI) window.UI.log('ok', `Imágenes sueltas: ${frames.length} frames (${anims} animación${anims === 1 ? '' : 'es'}), ${unicos.length} únicos, hoja de ${hoja.width}×${hoja.height} px.`);
+            if (window.UI) window.UI.toast(`✓ ${frames.length} imágenes importadas como frames`, 'ok');
+            finalizarCargaGeneral('SCAN');
+        });
+    } catch (e) {
+        console.error(e);
+        ocultarCargaGlobal();
+        alert('❌ No se pudieron importar las imágenes: ' + (e && e.message ? e.message : e));
+    }
+}
+
+(function initScanExtras() {
+    const chips = document.getElementById('scanSepChips');
+    if (chips) chips.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sep]'); if (!b) return;
+        const s = document.getElementById('sliderUnion'); s.value = b.dataset.sep;
+        document.getElementById('valUnion').textContent = s.value;
+        marcarChipsSeparacion();
+    });
+    const padChips = document.getElementById('scanPadChips');
+    if (padChips) padChips.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pad]'); if (!b) return;
+        const s = document.getElementById('sliderPad'); s.value = b.dataset.pad;
+        document.getElementById('valPad').textContent = s.value;
+        marcarChipsMargen();
+    });
+    document.getElementById('sliderUnion')?.addEventListener('input', marcarChipsSeparacion);
+    document.getElementById('sliderPad')?.addEventListener('input', marcarChipsMargen);
+    document.getElementById('selScanNaming')?.addEventListener('change', () => { if (spritesDetectados.some(s => s._fila !== undefined)) aplicarNombresScan(); else renderFilasScan(); });
+    document.getElementById('txtScanPrefix')?.addEventListener('change', () => { window.scanFilaNombres = []; if (spritesDetectados.some(s => s._fila !== undefined)) aplicarNombresScan(); });
+    document.getElementById('scanRowsPanel')?.addEventListener('change', (e) => {
+        const inp = e.target.closest('[data-fila]'); if (!inp) return;
+        if (!window.scanFilaNombres) window.scanFilaNombres = [];
+        window.scanFilaNombres[+inp.dataset.fila] = inp.value.trim() || nombreFilaPorDefecto(+inp.dataset.fila, 2);
+        aplicarNombresScan();
+    });
+    document.getElementById('scanLooseInput')?.addEventListener('change', (e) => {
+        const files = [...(e.target.files || [])];
+        e.target.value = '';
+        if (files.length) importarSueltas(files);
+    });
+    marcarChipsSeparacion();
+    marcarChipsMargen();
+})();
 
 function autoFitSelected() {
     if (selScanIdx === -1 || !imgOriginal.src) { alert("❌ Primero usa el botón Seleccionar y toca un cuadro."); return; }

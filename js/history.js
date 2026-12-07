@@ -210,6 +210,7 @@ const HistoryDB = {
 
     async function saveNow() {
         clearTimeout(state.saveTimer);
+        state.saveTimer = null;
         if (state.restoring || !HistoryDB.db || !pageInfo()) return;
         if (state.saving) { state.pendingSave = true; return; }
         // Si una herramienta está trabajando (cargador visible), se espera a que termine
@@ -494,6 +495,27 @@ const HistoryDB = {
         }));
         ws.addEventListener('pointerup', () => scheduleSave(2500));
         ws.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) scheduleSave(2500); });
+
+        // Ir a otra página (Inicio, otra herramienta) con un guardado pendiente: primero se termina de guardar
+        document.addEventListener('click', async (e) => {
+            const el = e.target.closest && e.target.closest('a[href$=".html"], [onclick*="location.href"]');
+            if (!el || state.restoring || el.closest('[data-hist-go]')) return;
+            if (!state.saveTimer && !state.saving && !state.pendingSave) return;
+            const m = el.tagName === 'A' ? null : String(el.getAttribute('onclick') || '').match(/location\.href\s*=\s*['"]([^'"]+)['"]/);
+            const url = el.tagName === 'A' ? el.href : (m && m[1]);
+            if (!url || (el.tagName === 'A' && el.target === '_blank')) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const t0 = Date.now();
+            try {
+                if (state.saveTimer) await saveNow();
+                while ((state.saving || state.pendingSave) && Date.now() - t0 < 4000) {
+                    if (!state.saving && state.pendingSave) { state.pendingSave = false; await saveNow(); }
+                    else await sleep(60);
+                }
+            } catch (err) { /* se navega igual */ }
+            window.location.href = url;
+        }, true);
 
         // Al salir o cambiar de pestaña se guarda de inmediato
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });

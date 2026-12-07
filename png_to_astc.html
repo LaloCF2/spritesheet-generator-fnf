@@ -6,12 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Convertir PNG a ASTC | Spritesheet Generator FNF'</title>
 
-    <link rel="stylesheet" href="css/themes.css?v=20">
-    <link rel="stylesheet" href="css/base.css?v=20">
-    <link rel="stylesheet" href="css/components.css?v=20">
-    <link rel="stylesheet" href="css/windows.css?v=20">
-    <link rel="stylesheet" href="css/ui.css?v=20">
-    <script src="js/ui.js?v=20"></script>
+    <link rel="stylesheet" href="css/themes.css?v=21">
+    <link rel="stylesheet" href="css/base.css?v=21">
+    <link rel="stylesheet" href="css/components.css?v=21">
+    <link rel="stylesheet" href="css/windows.css?v=21">
+    <link rel="stylesheet" href="css/ui.css?v=21">
+    <script src="js/ui.js?v=21"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1a1a2e">
@@ -22,9 +22,9 @@
 
     <!-- Arm astcenc WebAssembly Encoder + ASTC Engine -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="js/astcenc_data.js?v=20"></script>
-    <script src="js/astcenc.js?v=20"></script>
-    <script src="js/astc_engine.js?v=20"></script>
+    <script src="js/astcenc_data.js?v=21"></script>
+    <script src="js/astcenc.js?v=21"></script>
+    <script src="js/astc_engine.js?v=21"></script>
 
     <style>
         #win-png-to-astc {
@@ -41,9 +41,13 @@
 
         .config-grid {
             display: grid;
-            grid-template-columns: 200px 1fr;
+            grid-template-columns: 200px minmax(0, 1fr);
             gap: 20px;
             align-items: start;
+        }
+
+        .config-grid > * {
+            min-width: 0;
         }
 
         .source-thumb-box {
@@ -145,7 +149,7 @@
 
         @media (max-width: 700px) {
             .config-grid {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
             .source-thumb-box img {
                 max-height: 140px;
@@ -414,7 +418,7 @@
                                         <div style="display: flex; align-items: center; gap: 12px;">
                                             <span style="font-size: 1.4rem;">🟢</span>
                                             <div>
-                                                <div style="font-weight: 800; font-size: 0.9rem; color: #fff;">1. Fiel al original · Estilo Arm astcenc (Recomendado)</div>
+                                                <div style="font-weight: 800; font-size: 0.9rem; color: #00b865;">1. Fiel al original · Estilo Arm astcenc (Recomendado)</div>
                                                 <div style="font-size: 0.75rem; color: #888;">Como la herramienta oficial de Arm: no borra ni recolorea nada del dibujo (conserva el suavizado y los brillos). Rellena de color solo lo 100% transparente, refuerza el canal alfa (-cw 1 1 1 8), calidad thorough y pule los bordes bloque por bloque.</div>
                                             </div>
                                         </div>
@@ -658,10 +662,10 @@
         <div class="modal-box modal-box-changelog"></div>
     </div>
 
-    <script src="js/history.js?v=20"></script>
-    <script src="js/main.js?v=20" defer></script>
-    <script src="js/psych_json.js?v=20" defer></script>
-    <script src="js/png_to_astc.js?v=20" defer></script>
+    <script src="js/history.js?v=21"></script>
+    <script src="js/main.js?v=21" defer></script>
+    <script src="js/psych_json.js?v=21" defer></script>
+    <script src="js/png_to_astc.js?v=21" defer></script>
     <script>
         window.addEventListener("DOMContentLoaded", () => {
             appMode = "ASTC";

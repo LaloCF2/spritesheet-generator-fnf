@@ -27,7 +27,7 @@ window.showChangelog = function (onlyLatest = false) {
 
     if (typeof CHANGELOG_DATA === 'undefined') {
         let script = document.createElement('script');
-        script.src = 'js/changelog.js?v=' + CURRENT_VERSION + '-r3';
+        script.src = 'js/changelog.js?v=' + CURRENT_VERSION + '-r4';
         script.onload = () => window.showChangelog(onlyLatest);
         document.head.appendChild(script);
         return;
@@ -177,6 +177,18 @@ function changeTheme(theme) {
     if (theme !== 'cyberpunk') document.body.classList.add(`theme-${theme}`);
     localStorage.setItem('iasprite_theme', theme);
 }
+
+// Menú de temas (botón de la paleta)
+function toggleThemeMenu(force) {
+    const menu = document.getElementById('fabThemeMenu');
+    if (!menu) return;
+    const open = typeof force === 'boolean' ? force : !menu.classList.contains('active');
+    menu.classList.toggle('active', open);
+}
+document.addEventListener('click', (e) => {
+    const menu = document.getElementById('fabThemeMenu');
+    if (menu && menu.classList.contains('active') && !e.target.closest('.fab-wrap-theme')) menu.classList.remove('active');
+});
 
 function toggleDarkMode() {
     document.body.classList.toggle('dark-mode');
@@ -978,7 +990,11 @@ function soltarArchivos(files) {
     } else if (pagina === 'compresor') {
         usado = meter('imgCompresorUpload', de('png').concat(de('img')));
     } else if (pagina === 'escaner') {
-        usado = meter('imageInputScan', de('png')) | meter('jsonUpdateUpload', de('json'));
+        // Una sola imagen -> spritesheet a escanear; varias imágenes o un .zip -> frames sueltos
+        const imgs = de('img'), zips = de('zip');
+        if (zips.length || imgs.length > 1) usado = meter('scanLooseInput', imgs.concat(zips));
+        else usado = meter('imageInputScan', de('png'));
+        usado = usado | meter('jsonUpdateUpload', de('json'));
     } else if (pagina === 'optimizador') {
         // Primero la imagen y el XML; el JSON después, cuando ya hay frames
         usado = meter('modImage', de('png')) | meter('modXML', de('xml'));

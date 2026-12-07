@@ -684,6 +684,18 @@ body {
     /* El menú sale hacia arriba */
     align-items: flex-end;
     gap: 15px;
+    /* La caja del menú (aunque esté oculto) es ancha: que no se trague los toques de la página */
+    pointer-events: none;
+}
+
+.fab-wrap-theme > .fab-btn,
+.fab-wrap-theme > .fab-menu.active {
+    pointer-events: auto;
+}
+
+/* Con el menú abierto, que quede encima de los otros botones flotantes */
+.fab-wrap-theme:has(.fab-menu.active) {
+    z-index: 10001;
 }
 
 .fab-wrap-history,

@@ -1,6 +1,18 @@
 # Spritesheet Generator FNF - Historial de Versiones
 
 ## Versión 1.6.0 (Actual)
+- **[NUEVO] Animate Atlas - Crear mi personaje:**
+  - Proyecto propio: sube imágenes sueltas, partes del personaje o un `.zip`. Si todas las capas vienen del mismo lienzo, se acomodan solas; los nombres tipo `idle0000.png`, `idle0001.png`... se convierten en animaciones.
+  - Acomoda cada frame: arrastrar con el dedo o el ratón, cruceta con paso de **1 a 10 px** (se repite al mantenerla), X / Y, escala, alto, giro, opacidad, voltear, capas delante/detrás, "solo este frame" o "todos los frames", deshacer.
+  - Animaciones (idle, singLEFT, singDOWN...) con tira de frames, duplicar, mover, borrar, FPS, bucle, papel cebolla y reproducción.
+  - **Generar personaje:** arma un Texture Atlas y lo abre en el conversor para elegir la resolución y descargar el **PNG + XML + JSON** listo para `characters/` (Psych Engine). El proyecto se guarda como `.zip` y en el historial.
+- **[NUEVO] Animate Atlas - Afinador:** como el del Optimizador. Mueve el offset del JSON, un frame o toda la animación con paso de 1 a 10 px (cruceta, arrastre o flechas), con animación fantasma para alinear, reproducción, y duplicar, borrar o reordenar frames.
+- **[NUEVO] Animate Atlas - Resolución de la hoja:** modos Fácil (Original / Grande / Medio / Pequeño), Porcentaje (50% = la mitad), Tamaño de hoja (8192, 4096, 2048...) y Peso, con recomendado según tu atlas y la medida y el peso calculados antes de exportar.
+- **[NUEVO] Compresor ASTC - Optimizar sin cambiar bloques:** misma resolución, mismo bloque y el mismo XML. Un `.astc` mide siempre 16 bytes por bloque, así que lo que baja es su peso **dentro del ZIP/APK**: los bloques casi iguales se vuelven copias exactas y los lisos o transparentes, bloques de color fijo (NOTE_assets: 419 KB → 224 KB en ZIP sin diferencia visible; hasta 155 KB al máximo). Nivel 0-100 con recomendado, calidad medida (dB), comparar con el original y descarga en `.astc` o `.zip`.
+- **[MEJORA] Escáner de Cero:** detección automática más precisa (separación de 1 a 10 px, une pedacitos sueltos, no mezcla frames pegados), nombres por fila de izquierda a derecha y opción para importar imágenes sueltas o un `.zip` (detecta el nombre de cada archivo y arma la hoja).
+- **[CORRECCIÓN] Botones que no respondían al primer toque:** la zona invisible del menú de temas tapaba parte de la pantalla; ahora los botones del Inicio y de las herramientas responden al primer toque.
+- **[CORRECCIÓN] Estudio ASTC:** el texto ya no se sale de los recuadros al importar archivos.
+- **[CORRECCIÓN] Historial:** al salir de una herramienta se termina de guardar la sesión antes de cambiar de página.
 - **[NUEVO] Conversor Animate Atlas renovado:**
   - Sube todo junto (`.zip`, `Animation.json`, uno o varios `spritemap.json` + `.png` y el JSON del personaje) o por separado. Lee los formatos comprimido y largo de Adobe Animate, sprites rotados, varias hojas de sprites, máscaras y efectos de color (tinte, brillo, alfa).
   - **Pestaña Animaciones:** lista de animaciones (por etiquetas, símbolos o las del JSON de Psych / V-Slice) con vista previa, reproducir, deslizador de frames, papel cebolla y fondos.

@@ -114,8 +114,8 @@
         compresor_astc: {
             c: C.astc, icon: '📦', kicker: 'Estudio ASTC · Compresor', name: 'Compresor ASTC',
             title: 'Compresor de <span class="ui-grad">Texturas ASTC</span>',
-            desc: 'Recomprime un .astc pesado a un bloque más ligero conservando su resolución (tu XML sigue sirviendo).',
-            steps: ['Sube tu .astc', 'Elige el bloque', 'Descarga'], win: '#win-compresor-astc', hideIntro: true
+            desc: 'Baja lo que pesa tu .astc en el ZIP/APK sin cambiar sus bloques, o recomprímelo a un bloque más ligero. Misma resolución: tu XML sigue sirviendo.',
+            steps: ['Sube tu .astc', 'Elige cómo optimizar', 'Descarga'], win: '#win-compresor-astc', hideIntro: true
         }
     };
 

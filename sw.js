@@ -2,7 +2,7 @@
 // - Páginas (HTML): primero la red (siempre la versión más nueva) y, sin conexión, la copia guardada.
 // - Scripts, estilos, iconos y librerías: se sirven de la copia guardada y se actualizan en segundo plano.
 // Así la web funciona sin internet después de la primera visita y nunca se queda "pegada" en una versión vieja.
-const CACHE_NAME = 'spritegen-1.6.0-r2';
+const CACHE_NAME = 'spritegen-1.6.0-r3';
 const CORE = [
     './',
     './index.html',

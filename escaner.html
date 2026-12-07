@@ -6,12 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Spritesheet Generator FNF</title>
 
-    <link rel="stylesheet" href="css/themes.css?v=20">
-    <link rel="stylesheet" href="css/base.css?v=20">
-    <link rel="stylesheet" href="css/components.css?v=20">
-    <link rel="stylesheet" href="css/windows.css?v=20">
-    <link rel="stylesheet" href="css/ui.css?v=20">
-    <script src="js/ui.js?v=20"></script>
+    <link rel="stylesheet" href="css/themes.css?v=21">
+    <link rel="stylesheet" href="css/base.css?v=21">
+    <link rel="stylesheet" href="css/components.css?v=21">
+    <link rel="stylesheet" href="css/windows.css?v=21">
+    <link rel="stylesheet" href="css/ui.css?v=21">
+    <script src="js/ui.js?v=21"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#020308">
@@ -105,24 +105,60 @@
                     style="filter: brightness(0) invert(24%) sepia(84%) saturate(7351%) hue-rotate(334deg) brightness(104%) contrast(108%);"
                     alt="Escaner"> Laboratorio de Escaneo</h2>
 
-            <div style="display:flex; width: 100%; gap:10px; margin-bottom: 10px;">
+            <div class="scan-upload-row">
                 <input type="file" id="imageInputScan" class="hidden-file" accept="*/*">
+                <input type="file" id="scanLooseInput" class="hidden-file" accept="*/*" multiple>
                 <button class="btn-pildora btn-secundario" style="flex:1; padding: 15px; font-size: 1rem;"
                     onclick="document.getElementById('imageInputScan').click();">
                     <img src="assets/icons/upload.svg" class="icon" alt="Upload">
                     SELECCIONAR IMAGEN PNG
                 </button>
+                <button class="btn-pildora btn-secundario" style="flex:1; padding: 15px; font-size: 1rem;"
+                    onclick="document.getElementById('scanLooseInput').click();" title="Varias imágenes (idle0000.png, idle0001.png...) o un .zip con todas">
+                    <img src="assets/icons/images.svg" class="icon" alt="">
+                    IMÁGENES SUELTAS O .ZIP
+                </button>
+            </div>
+            <div class="scan-hint">¿Tienes cada frame en su propia imagen? Súbelas juntas o en un .zip: cada archivo se vuelve un frame con su nombre (<code>idle0000.png</code> → <code>idle0000</code>; carpeta <code>idle/0001.png</code> → <code>idle0001</code>) y se arma el spritesheet.</div>
+
+            <div class="scan-opts">
+                <div class="scan-opt">
+                    <div class="scan-opt-title">Distancia para unir piezas <small>las partes que estén a esta distancia o menos forman un solo frame</small></div>
+                    <div class="scan-chips" id="scanSepChips">
+                        <button type="button" data-sep="1">1 px</button><button type="button" data-sep="2">2</button><button type="button" data-sep="3">3</button><button type="button" data-sep="4">4</button><button type="button" data-sep="5">5</button><button type="button" data-sep="6">6</button><button type="button" data-sep="7">7</button><button type="button" data-sep="8">8</button><button type="button" data-sep="9">9</button><button type="button" data-sep="10">10 px</button>
+                    </div>
+                </div>
+                <div class="scan-opt">
+                    <div class="scan-opt-title">Margen alrededor de cada frame <small>espacio vacío que se deja en el recorte</small></div>
+                    <div class="scan-chips" id="scanPadChips">
+                        <button type="button" data-pad="0">0 px</button><button type="button" data-pad="1">1</button><button type="button" data-pad="2">2</button><button type="button" data-pad="3">3</button><button type="button" data-pad="4">4</button><button type="button" data-pad="5">5</button><button type="button" data-pad="6">6</button><button type="button" data-pad="7">7</button><button type="button" data-pad="8">8</button><button type="button" data-pad="9">9</button><button type="button" data-pad="10">10 px</button>
+                    </div>
+                </div>
+                <div class="scan-opt scan-opt-row">
+                    <label class="scan-opt-field">Nombres
+                        <select id="selScanNaming" class="inner-glass-box">
+                            <option value="rows" selected>Una animación por fila (izquierda → derecha)</option>
+                            <option value="single">Todo seguido, fila por fila</option>
+                        </select>
+                    </label>
+                    <label class="scan-opt-field">Prefijo
+                        <input type="text" id="txtScanPrefix" class="inner-glass-box" placeholder="fila" spellcheck="false">
+                    </label>
+                </div>
+                <label class="scan-check"><input type="checkbox" id="chkScanSpecks" checked> Pegar pedacitos sueltos (brillos, gotas, chispas) al frame más cercano</label>
             </div>
 
             <div class="tools-grid">
                 <div class="panel-rango"><label>Cortador de Sombras (BETA): <span id="valCorte">20</span></label><input
                         type="range" id="sliderCorte" min="5" max="200" value="20"></div>
-                <div class="panel-rango"><label>Magnetismo de pixeles (BETA): <span
-                            id="valUnion">0</span>px</label><input type="range" id="sliderUnion" min="0" max="60"
-                        value="0"></div>
-                <div class="panel-rango"><label>Padding (BETA): <span id="valPad">1</span>px</label><input type="range"
-                        id="sliderPad" min="0" max="5" value="1"></div>
+                <div class="panel-rango"><label>Unir piezas (avanzado): <span
+                            id="valUnion">1</span>px</label><input type="range" id="sliderUnion" min="0" max="60"
+                        value="1"></div>
+                <div class="panel-rango"><label>Margen: <span id="valPad">1</span>px</label><input type="range"
+                        id="sliderPad" min="0" max="10" value="1"></div>
             </div>
+
+            <div id="scanRowsPanel" class="scan-rows" style="display:none;"></div>
 
             <div style="display:flex; gap:10px;">
                 <button class="btn-pildora" id="btnProcesar" style="display:none; flex:2;"><span><img
@@ -485,12 +521,12 @@
             </div>
         </div>
 
-        <script src="js/history.js?v=20"></script>
-        <script src="js/main.js?v=20" defer></script>
-        <script src="js/escaner.js?v=20" defer></script>
-        <script src="js/psych_json.js?v=20" defer></script>
-        <script src="js/optimizador.js?v=20" defer></script>
-        <script src="js/redimensionar.js?v=20" defer></script>
+        <script src="js/history.js?v=21"></script>
+        <script src="js/main.js?v=21" defer></script>
+        <script src="js/escaner.js?v=21" defer></script>
+        <script src="js/psych_json.js?v=21" defer></script>
+        <script src="js/optimizador.js?v=21" defer></script>
+        <script src="js/redimensionar.js?v=21" defer></script>
 
         <script>
             if ('serviceWorker' in navigator) {

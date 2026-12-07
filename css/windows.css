@@ -398,11 +398,43 @@ body.dark-mode .tool-btn:hover:not(.active) {
     font-size: 0.95rem;
     font-weight: bold;
     color: var(--text);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
 }
 
 .timeline-actions {
     display: flex;
     gap: 6px;
+    flex: none;
+    margin-left: auto;
+}
+
+/* Si no cabe todo en una línea, los botones bajan y el nombre se ve completo */
+.timeline-item {
+    flex-wrap: wrap;
+}
+
+.timeline-item-meta {
+    flex: 1 1 170px;
+    min-width: 0;
+}
+
+@media (max-width: 600px) {
+    .timeline-item {
+        padding: 8px 10px;
+        row-gap: 6px;
+    }
+
+    .timeline-item:hover {
+        transform: none;
+    }
+
+    .timeline-actions .btn-nav,
+    .timeline-actions .btn-dup,
+    .timeline-actions .btn-del {
+        padding: 7px 10px;
+    }
 }
 
 .btn-nav,
@@ -563,6 +595,8 @@ body.dark-mode .tuner-nav-bar button:hover {
 
 .square-preview > canvas,
 .square-preview > img {
+    min-width: 0;
+    min-height: 0;
     max-width: 100% !important;
     max-height: 100% !important;
     object-fit: contain;

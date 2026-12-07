@@ -67,7 +67,7 @@
         sel: 0,               // animación en la vista previa
         frame: 0,
         playing: true,
-        edits: { parts: {}, anims: {} },  // ediciones guardadas por clave
+        edits: { parts: {}, anims: {}, frames: {}, offs: {} },  // ediciones guardadas por clave
         editAnim: 0, editFrame: 0, editMode: 'part', selPart: null,
         editView: null,
         lastExport: null
@@ -249,7 +249,8 @@
     // Recorre un frame de una animación (raíz: etiqueta/linea principal o símbolo)
     function walkAnimFrame(anim, k, M, ctx) {
         const off = animEdit(anim.id);
-        const root = mul(M, tr(off.dx, off.dy));
+        const fo = ctx.pos !== undefined ? frameOff(anim, ctx.pos) : { dx: 0, dy: 0 };
+        const root = mul(M, tr(off.dx + fo.dx, off.dy + fo.dy));
         ctx.animId = anim.id;
         if (anim.src.type === 'symbol') {
             const sym = S.model.symbols.get(anim.src.ref);
@@ -260,9 +261,10 @@
     }
 
     // Caja que ocupa un frame (en coordenadas del personaje x escala)
-    function frameBounds(anim, k, M) {
+    function frameBounds(anim, k, M, pos) {
         const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         walkAnimFrame(anim, k, M, {
+            pos,
             visit: (name, Ms) => {
                 const sp = S.sprites.get(name); if (!sp) return;
                 for (const [x, y] of [[0, 0], [sp.w, 0], [0, sp.h], [sp.w, sp.h]]) {
@@ -279,7 +281,7 @@
         let u = null;
         const n = animLength(anim);
         for (let k = 0; k < n; k++) {
-            const b = frameBounds(anim, frameIndex(anim, k), M);
+            const b = frameBounds(anim, frameIndex(anim, k), M, k);
             if (!b) continue;
             if (!u) u = { ...b };
             else { u.x0 = Math.min(u.x0, b.x0); u.y0 = Math.min(u.y0, b.y0); u.x1 = Math.max(u.x1, b.x1); u.y1 = Math.max(u.y1, b.y1); }
@@ -314,6 +316,7 @@
         const stack = [g];
         const cur = () => stack[stack.length - 1];
         walkAnimFrame(anim, k, B, {
+            pos: opts.pos,
             visit: (name, Ms, col, chain) => {
                 const sp = S.sprites.get(name); if (!sp) return;
                 const c = cur();
@@ -347,10 +350,16 @@
     // ====================================================================
     //  ANIMACIONES
     // ====================================================================
-    function animLength(a) { return a.indices && a.indices.length ? a.indices.length : a.src.len; }
-    function frameIndex(a, k) {
+    function baseLength(a) { return a.indices && a.indices.length ? a.indices.length : a.src.len; }
+    function baseIndex(a, k) {
         if (a.indices && a.indices.length) return Math.max(0, Math.min(a.src.len - 1, a.indices[k] | 0));
         return k;
+    }
+    function animLength(a) { const seq = frameSeq(a); return seq && seq.length ? seq.length : baseLength(a); }
+    function frameIndex(a, k) {
+        const seq = frameSeq(a);
+        if (seq && seq.length) { const e = seq[Math.max(0, Math.min(seq.length - 1, k))]; return Math.max(0, Math.min(a.src.len - 1, e.f | 0)); }
+        return baseIndex(a, k);
     }
 
     function labelsOf(model) {
@@ -454,7 +463,37 @@
         const k = partStoreKey(scope, anim, key);
         if (!v.dx && !v.dy && !v.hidden) delete S.edits.parts[k]; else S.edits.parts[k] = { dx: v.dx || 0, dy: v.dy || 0, hidden: !!v.hidden };
     }
-    const hasEdits = () => Object.keys(S.edits.parts).length > 0 || Object.keys(S.edits.anims).length > 0;
+    const hasEdits = () => Object.keys(S.edits.parts).length > 0 || Object.keys(S.edits.anims).length > 0 || Object.keys(S.edits.frames || {}).length > 0;
+    const animKey = (a) => 'n:' + a.src.type + ':' + a.src.ref + ':' + a.name;
+    function normEdits(e) {
+        e = e || {};
+        return { parts: e.parts || {}, anims: e.anims || {}, frames: e.frames || {}, offs: e.offs || {} };
+    }
+
+    // Secuencia de frames editada en el Afinador: [{ f: frame de origen, dx, dy }]
+    function frameSeq(a) { return a && S.edits.frames ? S.edits.frames[animKey(a)] || null : null; }
+    function ensureSeq(a) {
+        let seq = frameSeq(a);
+        if (!seq) {
+            const n = baseLength(a);
+            seq = Array.from({ length: n }, (_, k) => ({ f: baseIndex(a, k), dx: 0, dy: 0 }));
+            S.edits.frames[animKey(a)] = seq;
+        }
+        return seq;
+    }
+    function frameOff(a, k) {
+        const seq = frameSeq(a);
+        const e = seq && seq[k];
+        return e ? { dx: e.dx || 0, dy: e.dy || 0 } : { dx: 0, dy: 0 };
+    }
+    // Offset del JSON (Psych "offsets"): el editado o el que traía el character.json
+    function jsonOffset(a) {
+        const o = S.edits.offs && S.edits.offs[animKey(a)];
+        if (o) return [o[0] || 0, o[1] || 0];
+        const raw = a.psych && a.psych.raw;
+        const v = raw && Array.isArray(raw.offsets) ? raw.offsets : null;
+        return v ? [Number(v[0]) || 0, Number(v[1]) || 0] : [0, 0];
+    }
 
     // ====================================================================
     //  CARGA DE ARCHIVOS
@@ -617,6 +656,7 @@
         selectAnim(S.sel, true);
         markButtons();
         save();
+        emit("rebuild");
     }
 
     // ====================================================================
@@ -672,7 +712,7 @@
 
     function hasAnimEdits(a) {
         const k = 'n:' + a.src.type + ':' + a.src.ref + ':' + a.name;
-        return !!S.edits.anims[k] || Object.keys(S.edits.parts).some(p => p.startsWith(k + '|'));
+        return !!S.edits.anims[k] || !!(S.edits.frames || {})[k] || !!(S.edits.offs || {})[k] || Object.keys(S.edits.parts).some(p => p.startsWith(k + "|"));
     }
 
     function fillEditSelect() {
@@ -701,7 +741,7 @@
 
     const viewCache = new Map();
     function fitView(anim, canvas, pad = 0.08) {
-        const key = anim.id + '|' + JSON.stringify(animEdit(anim.id)) + '|' + Object.keys(S.edits.parts).length + '|' + canvas.width;
+        const key = anim.id + "|" + JSON.stringify(animEdit(anim.id)) + "|" + Object.keys(S.edits.parts).length + "|" + canvas.width + "|" + (frameSeq(anim) || []).map(e => e.f + "," + e.dx + "," + e.dy).join(";");
         let v = viewCache.get(key);
         if (v) return v;
         const b = animBounds(anim, I) || { x0: -50, y0: -50, x1: 50, y1: 50 };
@@ -732,10 +772,11 @@
         const n = animLength(a);
         if ($('chkAtlasOnion') && $('chkAtlasOnion').checked && n > 1) {
             g.globalAlpha = 0.3;
-            renderFrame(g, a, frameIndex(a, (S.frame - 1 + n) % n), V);
+            const pk = (S.frame - 1 + n) % n;
+            renderFrame(g, a, frameIndex(a, pk), V, { pos: pk });
             g.globalAlpha = 1;
         }
-        renderFrame(g, a, frameIndex(a, S.frame), V);
+        renderFrame(g, a, frameIndex(a, S.frame), V, { pos: S.frame });
         $('atlasFrameLbl').textContent = `${S.frame + 1} / ${n}`;
         const sl = $('atlasFrameSlider'); sl.max = String(Math.max(0, n - 1)); sl.value = String(S.frame);
     }
@@ -775,10 +816,11 @@
         S.editFrame = Math.max(0, Math.min(n - 1, S.editFrame));
         if ($('chkAtlasEditOnion') && $('chkAtlasEditOnion').checked && n > 1) {
             g.globalAlpha = 0.3;
-            renderFrame(g, a, frameIndex(a, (S.editFrame - 1 + n) % n), V);
+            const pk = (S.editFrame - 1 + n) % n;
+            renderFrame(g, a, frameIndex(a, pk), V, { pos: pk });
             g.globalAlpha = 1;
         }
-        editHits = renderFrame(g, a, frameIndex(a, S.editFrame), V, { hits: true });
+        editHits = renderFrame(g, a, frameIndex(a, S.editFrame), V, { hits: true, pos: S.editFrame });
         // origen del personaje
         const o = apply(V, 0, 0);
         g.strokeStyle = 'rgba(255,51,102,0.8)'; g.lineWidth = Math.max(1, cv.width / 600);
@@ -883,6 +925,7 @@
         drawEditor();
         renderAnimListMeta();
         save();
+        emit("edit");
     }
     function renderAnimListMeta() {
         // refresca solo las etiquetas "editada" sin perder el foco de los inputs
@@ -1046,21 +1089,12 @@
         return (i >= 0 ? s.slice(0, i + 1) : 'characters/') + base;
     }
 
-    async function exportSparrow() {
-        const list = S.anims.filter(a => a.include);
-        if (!list.length) return alert('Marca al menos una animación para exportar.');
-        const wantPng = $('chkAtlasPng').checked, wantXml = $('chkAtlasXml').checked, wantJson = $('chkAtlasJson').checked;
-        if (!wantPng && !wantXml && !wantJson) return alert('Selecciona al menos un archivo para exportar.');
-        const f = scaleFactor();
-        const pad = parseInt($('selAtlasPadding').value, 10) || 0;
-        const dedupe = $('chkAtlasDedupe').checked;
-        const base = ($('txtAtlasExportName').value.trim() || stripExt(S.maps[0].pngName) || 'personaje').replace(/[\\/:*?"<>|]/g, '_');
-        const names = exportNames(list);
+    // Renderiza los frames de las animaciones a la escala f, quita repetidos y arma la hoja.
+    // opts: { dedupe, pad, progress(done, total, anim), keepSprites }
+    async function buildSheet(list, f, opts = {}) {
+        const dedupe = opts.dedupe !== false;
+        const pad = opts.pad || 0;
         const total = list.reduce((s, a) => s + animLength(a), 0);
-
-        showLoader('RENDERIZANDO', `Generando frames... 0 / ${total}`);
-        await sleep(40);
-
         const B = sc(f);
         const frames = [];
         const uniq = [];
@@ -1071,7 +1105,7 @@
             const n = animLength(a);
             for (let k = 0; k < n; k++) {
                 const fi = frameIndex(a, k);
-                const b = frameBounds(a, fi, B);
+                const b = frameBounds(a, fi, B, k);
                 let entry = { anim: ai, k, left: 0, top: 0, w: 1, h: 1, u: -1 };
                 if (b) {
                     const x0 = Math.floor(b.x0) - 1, y0 = Math.floor(b.y0) - 1;
@@ -1080,8 +1114,9 @@
                         const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
                         const g = cv.getContext('2d', { willReadFrequently: true });
                         g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-                        renderFrame(g, a, fi, mul(tr(-x0, -y0), B));
+                        renderFrame(g, a, fi, mul(tr(-x0, -y0), B), { pos: k });
                         const t = trimCanvas(cv);
+                        cv.width = cv.height = 0;
                         if (t) {
                             entry = { anim: ai, k, left: x0 + t.left, top: y0 + t.top, w: t.w, h: t.h, u: -1 };
                             let u = -1;
@@ -1098,8 +1133,9 @@
                 frames.push(entry);
                 done++;
                 if (performance.now() - lastYield > 120) {
-                    $('globalLoaderText') && showLoader('RENDERIZANDO', `Generando frames... ${done} / ${total}<br><small>${esc(a.name)}</small>`);
+                    if (opts.progress) opts.progress(done, total, a);
                     await sleep(1); lastYield = performance.now();
+                    if (opts.cancelled && opts.cancelled()) return null;
                 }
             }
         }
@@ -1119,12 +1155,35 @@
         frames.forEach(fr => { if (!(fr.w > 1 || fr.h > 1) && !real.includes(fr)) { fr.left = ux0; fr.top = uy0; } });
         const FW = ux1 - ux0, FH = uy1 - uy0;
 
-        showLoader('EMPAQUETANDO', `Acomodando ${uniq.length} sprites únicos...`);
-        await sleep(30);
         const pk = pack(uniq, pad);
         const sheet = document.createElement('canvas'); sheet.width = pk.W; sheet.height = pk.H;
         const sg = sheet.getContext('2d', { willReadFrequently: true });
         uniq.forEach((u, i) => sg.drawImage(u.canvas, pk.pos[i].x, pk.pos[i].y));
+        if (!opts.keepSprites) uniq.forEach(u => { u.canvas.width = u.canvas.height = 0; u.data = null; });
+        return { frames, uniq, pk, sheet, ux0, uy0, FW, FH };
+    }
+
+    async function exportSparrow() {
+        const list = S.anims.filter(a => a.include);
+        if (!list.length) return alert('Marca al menos una animación para exportar.');
+        const wantPng = $('chkAtlasPng').checked, wantXml = $('chkAtlasXml').checked, wantJson = $('chkAtlasJson').checked;
+        if (!wantPng && !wantXml && !wantJson) return alert('Selecciona al menos un archivo para exportar.');
+        const f = scaleFactor();
+        const pad = parseInt($('selAtlasPadding').value, 10) || 0;
+        const dedupe = $('chkAtlasDedupe').checked;
+        const base = ($('txtAtlasExportName').value.trim() || stripExt(S.maps[0].pngName) || 'personaje').replace(/[\\/:*?"<>|]/g, '_');
+        const names = exportNames(list);
+        const total = list.reduce((s, a) => s + animLength(a), 0);
+
+        showLoader('RENDERIZANDO', `Generando frames... 0 / ${total}`);
+        await sleep(40);
+        const built = await buildSheet(list, f, {
+            dedupe, pad,
+            progress: (done, tot, a) => { if ($('globalLoaderText')) showLoader('RENDERIZANDO', `Generando frames... ${done} / ${tot}<br><small>${esc(a.name)}</small>`); }
+        });
+        const { frames, uniq, pk, sheet, ux0, uy0, FW, FH } = built;
+        showLoader('EMPAQUETANDO', `Acomodando ${uniq.length} sprites únicos...`);
+        await sleep(30);
 
         // XML Sparrow
         const png = base + '.png';
@@ -1175,7 +1234,7 @@
                 delete o.frameIndices;
                 o.looped = !!a.loop;
                 o.frameRate = a.fps;
-                if (!o.offsets) o.offsets = [0, 0];
+                o.offsets = jsonOffset(a);
                 return o;
             });
             return src;
@@ -1193,7 +1252,7 @@
                 fps: a.fps,
                 loop: !!a.loop,
                 indices: [],
-                offsets: raw && Array.isArray(raw.offsets) ? raw.offsets.slice() : [0, 0]
+                offsets: jsonOffset(a)
             };
         });
         return out;
@@ -1319,11 +1378,32 @@
     window.ejecutarAtlasBaker = ejecutarAtlasBaker;
     window.AtlasDebug = { renderFrame, frameIndex, animLength, exportNames, pack, animBounds, frameBounds };
 
+    // API para los módulos del conversor (resolución, afinador, creador de personajes)
+    const bus = new EventTarget();
+    const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
+    window.AtlasAPI = {
+        S, $, esc, num, sleep, fmtBytes, stripExt, I, mul, tr, sc, apply, inv,
+        renderFrame, frameBounds, walkAnimFrame, animBounds, animLength, frameIndex, baseLength, baseIndex,
+        animKey, frameSeq, ensureSeq, frameOff, jsonOffset, animEdit, setAnimEdit,
+        buildSheet, pack, encodePng, scaleFactor, isRaw: () => isRaw(),
+        ingest: (files, force) => ingest(files, force), save: () => save(), afterEdit: () => afterEdit(),
+        reset: () => {
+            Object.assign(S, { anim: null, maps: [], looseJson: [], loosePng: [], char: null, model: null, anims: [], source: 'auto', sel: 0, frame: 0, editAnim: 0, editFrame: 0, selPart: null, editView: null, lastExport: null });
+            S.sprites.clear(); S.edits = normEdits();
+            $('atlasSourceSel').value = 'auto'; $('txtAtlasExportName').value = '';
+            markButtons();
+        },
+        drawPreview: () => drawPreview(), drawEditor: () => drawEditor(), switchTab: (t) => switchTab(t),
+        renderAnimList: () => renderAnimList(), sizeCanvas: (cv) => sizeCanvas(cv),
+        on: (name, fn) => bus.addEventListener(name, (e) => fn(e.detail)), emit
+    };
+
     const isRaw = () => !!($('chkExportAtlasRaw') && $('chkExportAtlasRaw').checked);
     function refreshFormat() {
         $('atlasSparrowConfig').style.display = isRaw() ? 'none' : '';
-        $('lblAtlasResizeCustom').style.display = $('selAtlasResizeFactor').value === 'custom' ? '' : 'none';
+        $('lblAtlasResizeCustom').style.display = 'none';   // la resolución se elige en el selector de arriba (atlas_res.js)
         $('btnRunAtlas').innerHTML = `<img src="assets/icons/bolt.svg" class="icon" alt=""> ${isRaw() ? 'DESCARGAR ATLAS OPTIMIZADO' : 'GENERAR SPARROW Y DESCARGAR'}`;
+        if (typeof emit === 'function') emit('format');
     }
     // compatibilidad con llamadas antiguas
     window.toggleAtlasRawMode = refreshFormat;
@@ -1351,7 +1431,8 @@
         document.querySelectorAll('[data-at-pane]').forEach(p => p.classList.toggle('active', p.dataset.atPane === name));
         S.tab = name;
         if (name === 'editor') { S.editView = null; drawEditor(); }
-        if (name === 'anims') drawPreview();
+        if (name === "anims") drawPreview();
+        emit("tab", name);
     }
 
     function init() {
@@ -1376,9 +1457,9 @@
 
         document.querySelectorAll('[data-at-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.atTab)));
 
-        $('atlasSourceSel').addEventListener('change', (e) => { S.source = e.target.value; buildAnims(); renderAnimList(); fillEditSelect(); selectAnim(0); S.editView = null; save(); });
-        $('btnAtlasAll1').addEventListener('click', () => { S.anims.forEach(a => a.include = true); renderAnimList(); save(); });
-        $('btnAtlasNone').addEventListener('click', () => { S.anims.forEach(a => a.include = false); renderAnimList(); save(); });
+        $('atlasSourceSel').addEventListener('change', (e) => { S.source = e.target.value; buildAnims(); renderAnimList(); fillEditSelect(); selectAnim(0); S.editView = null; save(); emit("anims"); });
+        $('btnAtlasAll1').addEventListener('click', () => { S.anims.forEach(a => a.include = true); renderAnimList(); save(); emit("anims"); });
+        $('btnAtlasNone').addEventListener('click', () => { S.anims.forEach(a => a.include = false); renderAnimList(); save(); emit("anims"); });
 
         const list = $('atlasAnimList');
         list.addEventListener('click', (e) => {
@@ -1401,11 +1482,13 @@
                 if (oldK !== newK) {
                     if (S.edits.anims[oldK]) { S.edits.anims[newK] = S.edits.anims[oldK]; delete S.edits.anims[oldK]; }
                     Object.keys(S.edits.parts).forEach(k => { if (k.startsWith(oldK + '|')) { S.edits.parts[newK + k.slice(oldK.length)] = S.edits.parts[k]; delete S.edits.parts[k]; } });
+                    ['frames', 'offs'].forEach(t => { if (S.edits[t] && S.edits[t][oldK]) { S.edits[t][newK] = S.edits[t][oldK]; delete S.edits[t][oldK]; } });
                 }
                 $('atlasPlayerTitle').textContent = a.name;
                 fillEditSelect();
             }
             save();
+            emit("anims");
         });
 
         $('atlasFrameSlider').addEventListener('input', (e) => { S.frame = +e.target.value; setPlaying(false); drawPreview(); });
@@ -1469,7 +1552,7 @@
         $('btnAtlasResetAll').addEventListener('click', () => {
             if (!hasEdits()) return;
             if (!confirm('¿Deshacer TODAS las ediciones de partes y posiciones?')) return;
-            S.edits = { parts: {}, anims: {} };
+            S.edits = normEdits();
             afterEdit();
         });
         $('atlasPartList').addEventListener('click', (e) => {
@@ -1637,7 +1720,7 @@
             ['dedupe', 'png', 'xml', 'json'].forEach(k => { const el = $({ dedupe: 'chkAtlasDedupe', png: 'chkAtlasPng', xml: 'chkAtlasXml', json: 'chkAtlasJson' }[k]); if (el && fl[k] !== undefined) el.checked = !!fl[k]; });
             refreshFormat();
             if (d.char) S.char = { name: d.char.name, file: d.char.file, json: parseJson(await readText(d.char.file)) };
-            S.edits = d.edits || { parts: {}, anims: {} };
+            S.edits = normEdits(d.edits);
             await ingest(files);
             if (Array.isArray(d.anims)) {
                 const m = new Map(d.anims.map(x => [x.key, x]));

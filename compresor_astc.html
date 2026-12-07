@@ -6,12 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Compresor de Texturas ASTC | Spritesheet Generator FNF'</title>
 
-    <link rel="stylesheet" href="css/themes.css?v=20">
-    <link rel="stylesheet" href="css/base.css?v=20">
-    <link rel="stylesheet" href="css/components.css?v=20">
-    <link rel="stylesheet" href="css/windows.css?v=20">
-    <link rel="stylesheet" href="css/ui.css?v=20">
-    <script src="js/ui.js?v=20"></script>
+    <link rel="stylesheet" href="css/themes.css?v=21">
+    <link rel="stylesheet" href="css/base.css?v=21">
+    <link rel="stylesheet" href="css/components.css?v=21">
+    <link rel="stylesheet" href="css/windows.css?v=21">
+    <link rel="stylesheet" href="css/ui.css?v=21">
+    <script src="js/ui.js?v=21"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1a1a2e">
@@ -21,9 +21,10 @@
     <link rel="apple-touch-icon" href="logo-192.png">
 
     <!-- Arm astcenc WebAssembly Encoder & Decoder + ASTC Engine -->
-    <script src="js/astcenc_data.js?v=20"></script>
-    <script src="js/astcenc.js?v=20"></script>
-    <script src="js/astc_engine.js?v=20"></script>
+    <script src="js/astcenc_data.js?v=21"></script>
+    <script src="js/astcenc.js?v=21"></script>
+    <script src="js/astc_engine.js?v=21"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <style>
         #win-compresor-astc {
@@ -202,7 +203,7 @@
 
             <div class="window-content active" id="win-compresor-astc">
                 <p style="color: #bbb; margin-bottom: 18px; font-size:0.92rem;">
-                    ¿Tienes una textura <b>.ASTC</b> que pesa demasiado? Súbela aquí para <b>recomprimirla</b> a un bloque ultra ligero (10×10 o 12×12) y limpiar píxeles transparentes, <b>reduciendo su peso drásticamente conservando el 100% de su resolución y compatibilidad con el juego</b>:
+                    ¿Tienes una textura <b>.ASTC</b> que pesa demasiado? Súbela y elige: <b>optimizarla sin cambiar sus bloques</b> (misma resolución, bloque y XML; baja lo que pesa dentro del ZIP/APK) o <b>recomprimirla a un bloque más ligero</b> (10×10, 12×12), conservando el 100% de su resolución:
                 </p>
 
                 <!-- Input Upload (accept="*/*" para permitir navegar carpetas en Android) -->
@@ -214,6 +215,72 @@
                         <img src="assets/icons/astc.svg" class="icon icon-black"
                             alt="Upload"> SELECCIONAR TEXTURA .ASTC
                     </button>
+                </div>
+
+                <div class="at-seg astc-mode-switch" id="astcModeSwitch" role="tablist">
+                    <button type="button" data-mode="rdo" class="sel">🗜️ Optimizar sin cambiar bloques <small>(recomendado)</small></button>
+                    <button type="button" data-mode="block">🧱 Recomprimir a otro bloque</button>
+                </div>
+
+                <!-- ===== Optimizar sin cambiar bloques (RDO) ===== -->
+                <div id="astcRdoWorkspace" class="split-workspace astc-rdo" style="display: none; align-items: stretch;">
+                    <div class="psych-panel" style="flex: 1;">
+                        <h3 style="color: var(--text); margin-top:0;">🗜️ Optimizar para ZIP / APK</h3>
+                        <div class="rdo-note">
+                            <b>¿Por qué el .astc no baja de peso?</b> Un .astc siempre ocupa <b>16 bytes por bloque</b>: con la misma resolución y el mismo bloque, el archivo mide lo mismo.
+                            Lo que sí baja es lo que pesa <b>dentro del ZIP o APK</b> de tu mod (que es lo que se descarga e instala): esta opción vuelve idénticos los bloques casi iguales y limpia los transparentes para que el ZIP los guarde casi gratis.
+                            <b>No cambia la resolución, ni el bloque, ni el XML.</b>
+                        </div>
+                        <div class="at-muted at-small" id="rdoInfo" style="margin: 10px 0;"></div>
+
+                        <div class="panel-rango">
+                            <label for="rdoLevel"><span>🎚️</span> Nivel de optimización: <b id="rdoLevelVal">35</b></label>
+                            <input type="range" id="rdoLevel" min="0" max="100" step="1" value="35">
+                            <div class="at-muted at-small" id="rdoLevelHint"></div>
+                        </div>
+                        <div class="scan-chips rdo-presets" id="rdoPresets">
+                            <button type="button" data-lv="0">Sin pérdida</button>
+                            <button type="button" data-lv="20">Suave</button>
+                            <button type="button" data-lv="35">⭐ Recomendado</button>
+                            <button type="button" data-lv="60">Fuerte</button>
+                            <button type="button" data-lv="85">Máximo</button>
+                        </div>
+
+                        <button class="btn-pildora" id="btnRdoRun"
+                            style="width:100%; margin-top: 14px; padding: 13px; font-weight: 800; font-size: 0.95rem; background: linear-gradient(135deg, #00e5ff, #00ff88); color: black; border:none; cursor: pointer; box-shadow: 0 4px 15px rgba(0,229,255,0.3);">
+                            <img src="assets/icons/bolt.svg" class="icon icon-black" alt=""> OPTIMIZAR TEXTURA
+                        </button>
+                    </div>
+
+                    <div class="psych-panel" style="flex: 1; border-color: #00e5ff;">
+                        <h3 style="color: var(--text); margin-top:0;">📊 Resultado</h3>
+                        <div class="rdo-stats">
+                            <div><span>.astc antes</span><b id="rdoAstc0">—</b></div>
+                            <div><span>.astc después</span><b id="rdoAstc1">—</b></div>
+                            <div><span>En ZIP antes</span><b id="rdoZip0" style="color:#ff4d88;">—</b></div>
+                            <div><span>En ZIP después</span><b id="rdoZip1" style="color:#00c46a;">—</b></div>
+                        </div>
+                        <div id="rdoResults" style="display:none;">
+                            <div class="rdo-stats rdo-stats-3">
+                                <div><span>Ahorro en ZIP</span><b id="rdoSave">—</b></div>
+                                <div><span>Bloques cambiados</span><b id="rdoBlocks">—</b></div>
+                                <div><span>Calidad</span><b id="rdoQuality">—</b></div>
+                            </div>
+                            <div class="at-muted at-small" id="rdoSummary" style="margin: 8px 0;"></div>
+                        </div>
+                        <div class="preview-canvas-box square-preview">
+                            <canvas id="rdoPreview"></canvas>
+                        </div>
+                        <button type="button" class="btn-pildora btn-secundario" id="btnRdoCompare" style="width:100%; margin-top:8px;">👁️ Mantén presionado para ver el original</button>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top: 10px;">
+                            <button class="btn-pildora" id="btnRdoDownload" style="flex:1 1 180px; display:none; background: linear-gradient(135deg, #00e5ff, #00ff88); color:black; font-weight: 800; padding: 12px; border:none; cursor: pointer;">
+                                <img src="assets/icons/download.svg" class="icon icon-black" alt=""> DESCARGAR .ASTC
+                            </button>
+                            <button class="btn-pildora" id="btnRdoZip" style="flex:1 1 180px; display:none; background: #b57cff; color:black; font-weight: 800; padding: 12px; border:none; cursor: pointer;">
+                                <img src="assets/icons/zip.svg" class="icon icon-black" alt=""> DESCARGAR EN .ZIP
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Workspace Split (Initially hidden until ASTC is loaded) -->
@@ -427,9 +494,10 @@
         <div class="modal-box modal-box-changelog"></div>
     </div>
 
-    <script src="js/history.js?v=20"></script>
-    <script src="js/main.js?v=20" defer></script>
-    <script src="js/compresor_astc.js?v=20" defer></script>
+    <script src="js/history.js?v=21"></script>
+    <script src="js/main.js?v=21" defer></script>
+    <script src="js/compresor_astc.js?v=21" defer></script>
+    <script src="js/astc_rdo.js?v=21" defer></script>
     <script>
         window.addEventListener("DOMContentLoaded", () => {
             appMode = "ASTC";

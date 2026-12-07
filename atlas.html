@@ -6,12 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Spritesheet Generator FNF</title>
 
-    <link rel="stylesheet" href="css/themes.css?v=20">
-    <link rel="stylesheet" href="css/base.css?v=20">
-    <link rel="stylesheet" href="css/components.css?v=20">
-    <link rel="stylesheet" href="css/windows.css?v=20">
-    <link rel="stylesheet" href="css/ui.css?v=20">
-    <script src="js/ui.js?v=20"></script>
+    <link rel="stylesheet" href="css/themes.css?v=21">
+    <link rel="stylesheet" href="css/base.css?v=21">
+    <link rel="stylesheet" href="css/components.css?v=21">
+    <link rel="stylesheet" href="css/windows.css?v=21">
+    <link rel="stylesheet" href="css/ui.css?v=21">
+    <script src="js/ui.js?v=21"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#020308">
@@ -106,6 +106,11 @@
                     style="filter: brightness(0) saturate(100%) invert(32%) sepia(97%) saturate(2250%) hue-rotate(327deg) brightness(101%) contrast(106%);"
                     alt="Atlas"> Conversor Animate Atlas</h2>
 
+            <div class="at-seg at-mode" id="atModeSwitch" role="tablist">
+                <button type="button" data-mode="convert" class="sel"><img src="assets/icons/convert.svg" class="icon-sm icon-black" alt=""> Convertir un atlas</button>
+                <button type="button" data-mode="create"><img src="assets/icons/draw.svg" class="icon-sm icon-black" alt=""> Crear mi personaje</button>
+            </div>
+
             <!-- ============ CARGA DE ARCHIVOS ============ -->
             <div class="at-upload-grid">
                 <input type="file" id="atlasAllUpload" class="hidden-file" accept=".zip,.json,.png" multiple>
@@ -148,6 +153,7 @@
                 <span class="at-chip" id="chipMaps">spritemap —</span>
                 <span class="at-chip" id="chipChar">character.json —</span>
                 <span class="at-chip at-chip-info" id="chipInfo"></span>
+                <button type="button" class="at-chip at-chip-res" id="chipRes" style="display:none;" title="Ver las opciones de resolución"></button>
             </div>
 
             <div id="atlasEmpty" class="at-empty">
@@ -160,6 +166,7 @@
                 <div class="rs-tabs at-tabs" role="tablist">
                     <button class="rs-tab active" data-at-tab="anims"><img src="assets/icons/film.svg" class="icon-sm icon-black" alt=""> Animaciones</button>
                     <button class="rs-tab" data-at-tab="editor"><img src="assets/icons/move.svg" class="icon-sm icon-black" alt=""> Editor de partes</button>
+                    <button class="rs-tab" data-at-tab="tuner"><img src="assets/icons/tune.svg" class="icon-sm icon-black" alt=""> Afinador</button>
                     <button class="rs-tab" data-at-tab="export"><img src="assets/icons/download.svg" class="icon-sm icon-black" alt=""> Optimizar y exportar</button>
                 </div>
 
@@ -265,6 +272,77 @@
                     </div>
                 </div>
 
+                <!-- ============ PESTAÑA: AFINADOR ============ -->
+                <div class="at-pane" data-at-pane="tuner">
+                    <div class="split-workspace at-split">
+                        <div class="psych-panel at-panel at-panel-wide">
+                            <div class="at-row at-row-between at-wrap">
+                                <select id="atTunAnim" class="inner-glass-box at-select" title="Animación a afinar"></select>
+                                <div class="at-row at-wrap">
+                                    <select id="atTunGhost" class="inner-glass-box at-select at-select-sm" title="Animación fantasma para alinear"></select>
+                                    <label class="at-mini" title="Transparencia del fantasma">👻 <input type="range" id="atTunGhostAlpha" min="10" max="80" value="35"></label>
+                                </div>
+                            </div>
+                            <div class="inner-glass-box square-preview lg at-stage at-edit-stage bg-checker" id="atTunBox">
+                                <canvas id="atTunCanvas"></canvas>
+                                <div class="at-stage-hint">Arrastra al personaje para moverlo. Flechas: paso elegido (Shift ×10). Rueda o 2 dedos: zoom. Shift + arrastrar: mover la vista.</div>
+                            </div>
+                            <input type="range" id="atTunSlider" min="0" max="0" value="0" class="at-slider">
+                            <div class="at-row at-row-center at-wrap">
+                                <button class="tool-btn" id="atTunPrev" title="Frame anterior"><img src="assets/icons/chevron-left.svg" class="icon-sm icon-black" alt="&lt;"></button>
+                                <button class="tool-btn" id="atTunPlay" title="Reproducir / Pausar"><img src="assets/icons/play.svg" class="icon-sm icon-black" alt="Play"></button>
+                                <button class="tool-btn" id="atTunNext" title="Frame siguiente"><img src="assets/icons/chevron-right.svg" class="icon-sm icon-black" alt="&gt;"></button>
+                                <span class="at-muted at-small" id="atTunFrameLbl">0 / 0</span>
+                                <button class="tool-btn" id="atTunFit" title="Ajustar a la vista"><img src="assets/icons/fit.svg" class="icon-sm icon-black" alt=""> Ajustar</button>
+                            </div>
+                            <div class="at-row at-row-center at-wrap">
+                                <div class="fps-control-bar inner-glass-box at-fps-bar"><button class="btn-fps" id="atTunFpsDown">-</button><span id="atTunFps">24 FPS</span><button class="btn-fps" id="atTunFpsUp">+</button></div>
+                                <label class="tool-btn at-check"><input type="checkbox" id="atTunLoop"> Bucle</label>
+                            </div>
+                        </div>
+
+                        <div class="psych-panel at-panel">
+                            <h3 class="at-h3">¿Qué quieres mover?</h3>
+                            <div class="at-seg" id="atTunTargets">
+                                <button type="button" data-target="json">Offset del JSON</button>
+                                <button type="button" data-target="frame">Este frame</button>
+                                <button type="button" data-target="anim">Toda la animación</button>
+                            </div>
+                            <div class="at-muted at-small" id="atTunTargetLbl"></div>
+
+                            <h3 class="at-h3">Paso (píxeles por toque)</h3>
+                            <div class="scan-chips at-steps" id="atTunSteps">
+                                <button type="button" data-step="1">1</button><button type="button" data-step="2">2</button><button type="button" data-step="3">3</button><button type="button" data-step="4">4</button><button type="button" data-step="5">5</button><button type="button" data-step="6">6</button><button type="button" data-step="7">7</button><button type="button" data-step="8">8</button><button type="button" data-step="9">9</button><button type="button" data-step="10">10</button>
+                            </div>
+
+                            <div class="at-pad-wrap">
+                                <div class="at-pad" id="atTunPad">
+                                    <button type="button" data-dir="u" class="at-pad-u" title="Arriba">▲</button>
+                                    <button type="button" data-dir="l" class="at-pad-l" title="Izquierda">◀</button>
+                                    <button type="button" data-dir="zero" class="at-pad-c" title="Poner en 0">0</button>
+                                    <button type="button" data-dir="r" class="at-pad-r" title="Derecha">▶</button>
+                                    <button type="button" data-dir="d" class="at-pad-d" title="Abajo">▼</button>
+                                </div>
+                                <div class="at-grid2 at-pad-xy">
+                                    <label class="at-field">X <input type="number" id="atTunX" class="inner-glass-box" step="1" value="0"></label>
+                                    <label class="at-field">Y <input type="number" id="atTunY" class="inner-glass-box" step="1" value="0"></label>
+                                </div>
+                            </div>
+
+                            <h3 class="at-h3">Frames</h3>
+                            <div class="at-muted at-small" id="atTunSeqInfo"></div>
+                            <div class="at-row at-wrap">
+                                <button class="btn-pildora btn-secundario at-btn-sm" data-tun-frame="dup"><img src="assets/icons/copy.svg" class="icon-sm icon-black" alt=""> Duplicar</button>
+                                <button class="btn-pildora btn-secundario at-btn-sm" data-tun-frame="del"><img src="assets/icons/trash.svg" class="icon-sm icon-black" alt=""> Borrar</button>
+                                <button class="btn-pildora btn-secundario at-btn-sm" data-tun-frame="left" title="Mover antes"><img src="assets/icons/chevron-left.svg" class="icon-sm icon-black" alt=""> Antes</button>
+                                <button class="btn-pildora btn-secundario at-btn-sm" data-tun-frame="right" title="Mover después">Después <img src="assets/icons/chevron-right.svg" class="icon-sm icon-black" alt=""></button>
+                            </div>
+                            <button class="btn-pildora btn-secundario at-btn-sm" id="btnAtTunSeqReset"><img src="assets/icons/undo.svg" class="icon-sm icon-black" alt=""> Volver a los frames originales</button>
+                            <div class="opt-hint">El offset del JSON va al <b>character.json</b> (offsets de Psych / V-Slice) y no cambia la imagen. "Este frame" y "Toda la animación" mueven el dibujo dentro de la hoja exportada.</div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- ============ PESTAÑA: OPTIMIZAR Y EXPORTAR ============ -->
                 <div class="at-pane" data-at-pane="export">
                     <div class="split-workspace at-split">
@@ -280,9 +358,12 @@
                                 <input type="text" id="txtAtlasExportName" placeholder="ej: mi_personaje" class="inner-glass-box">
                             </div>
 
+                            <h3 class="at-h3">Resolución de la hoja</h3>
+                            <div id="atlasResTool" class="rs-tool at-res-tool"></div>
+
                             <h3 class="at-h3">Optimización</h3>
                             <div class="at-grid2">
-                                <label class="at-field">Resolución
+                                <label class="at-field" style="display:none;">Resolución
                                     <select id="selAtlasResizeFactor" class="inner-glass-box">
                                         <option value="1">100% (Original)</option>
                                         <option value="0.9">90%</option>
@@ -296,7 +377,7 @@
                                     </select>
                                 </label>
                                 <label class="at-field" id="lblAtlasResizeCustom" style="display:none;">Porcentaje
-                                    <input type="number" id="inpAtlasResizeCustom" class="inner-glass-box" value="100" min="1" max="200">
+                                    <input type="number" id="inpAtlasResizeCustom" class="inner-glass-box" value="100" min="1" max="200" step="any">
                                 </label>
                                 <label class="at-field">Compresión PNG
                                     <select id="selAtlasCompress" class="inner-glass-box">
@@ -342,6 +423,115 @@
                             <div id="atlasResultInfo" class="at-muted at-small"></div>
                             <button class="btn-pildora btn-secundario" id="btnAtlasDownloadAgain" style="display:none;"><img src="assets/icons/download.svg" class="icon icon-black" alt=""> Descargar de nuevo</button>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============ MODO: CREAR MI PERSONAJE ============ -->
+            <div id="atCreator" class="at-creator">
+                <div class="psych-panel at-panel at-cr-top">
+                    <div class="at-row at-row-between at-wrap">
+                        <label class="at-field at-cr-name">Nombre del personaje
+                            <input type="text" id="crName" class="inner-glass-box" value="mi_personaje" maxlength="60" data-no-history>
+                        </label>
+                        <div class="at-row at-wrap at-cr-proj">
+                            <button class="btn-pildora btn-secundario at-btn-sm" id="crNew" title="Empezar un proyecto vacío"><img src="assets/icons/plus.svg" class="icon-sm icon-black" alt=""> Nuevo</button>
+                            <input type="file" id="crOpenInput" class="hidden-file" accept=".zip" data-no-history>
+                            <button class="btn-pildora btn-secundario at-btn-sm" id="crOpen" title="Abrir un proyecto guardado (.zip)"><img src="assets/icons/upload.svg" class="icon-sm icon-black" alt=""> Abrir proyecto</button>
+                            <button class="btn-pildora btn-secundario at-btn-sm" id="crSave" title="Guarda piezas y animaciones para seguir después"><img src="assets/icons/download.svg" class="icon-sm icon-black" alt=""> Guardar proyecto</button>
+                        </div>
+                    </div>
+                    <div class="at-muted at-small">1) Sube tus imágenes o las partes del personaje · 2) Acomódalas en cada frame · 3) Crea sus animaciones · 4) Genera el personaje (PNG + XML + JSON para <b>characters/</b>).</div>
+                </div>
+
+                <div class="split-workspace at-split">
+                    <div class="psych-panel at-panel at-panel-wide">
+                        <div class="at-row at-wrap at-cr-animbar">
+                            <select id="crAnim" class="inner-glass-box at-select" title="Animación" data-no-history></select>
+                            <input type="text" id="crAnimName" class="inner-glass-box at-cr-animname" list="crAnimNames" placeholder="nombre (idle, singLEFT...)" title="Nombre de la animación" data-no-history>
+                            <datalist id="crAnimNames"></datalist>
+                            <button class="tool-btn" id="crAnimAdd" title="Nueva animación"><img src="assets/icons/plus.svg" class="icon-sm icon-black" alt=""> Nueva</button>
+                            <button class="tool-btn" id="crAnimDup" title="Duplicar animación"><img src="assets/icons/copy.svg" class="icon-sm icon-black" alt=""></button>
+                            <button class="tool-btn" id="crAnimDel" title="Borrar animación"><img src="assets/icons/trash.svg" class="icon-sm icon-black" alt=""></button>
+                        </div>
+
+                        <div class="inner-glass-box square-preview lg at-stage at-edit-stage bg-checker" id="crBox">
+                            <canvas id="crCanvas"></canvas>
+                            <div class="at-cr-empty" id="crEmpty"><img src="assets/icons/images.svg" class="icon-lg" alt=""><b>Sube imágenes o partes del personaje</b><span>PNG sueltos o un .zip. También puedes soltarlos aquí.</span></div>
+                            <div class="at-stage-hint">Toca una pieza para elegirla y arrástrala. Flechas: paso elegido (Shift ×10). Rueda o 2 dedos: zoom. Arrastra el fondo para mover la vista.</div>
+                        </div>
+
+                        <div class="at-cr-strip" id="crStrip"></div>
+
+                        <div class="at-row at-row-center at-wrap">
+                            <button class="tool-btn" id="crPrev" title="Frame anterior"><img src="assets/icons/chevron-left.svg" class="icon-sm icon-black" alt="&lt;"></button>
+                            <button class="tool-btn" id="crPlay" title="Reproducir / Pausar"><img src="assets/icons/play.svg" class="icon-sm icon-black" alt="Play" id="crPlayIco"></button>
+                            <button class="tool-btn" id="crNext" title="Frame siguiente"><img src="assets/icons/chevron-right.svg" class="icon-sm icon-black" alt="&gt;"></button>
+                            <span class="at-muted at-small" id="crFrameLbl">0 / 0</span>
+                            <button class="tool-btn" id="crFit" title="Ajustar a la vista"><img src="assets/icons/fit.svg" class="icon-sm icon-black" alt=""> Ajustar</button>
+                            <button class="tool-btn" id="crUndo" title="Deshacer (Ctrl+Z)"><img src="assets/icons/undo.svg" class="icon-sm icon-black" alt=""> Deshacer</button>
+                        </div>
+                        <div class="at-row at-row-center at-wrap">
+                            <button class="btn-pildora btn-secundario at-btn-sm" data-cr-frame="dup" title="Copia este frame al lado"><img src="assets/icons/copy.svg" class="icon-sm icon-black" alt=""> Duplicar frame</button>
+                            <button class="btn-pildora btn-secundario at-btn-sm" data-cr-frame="empty"><img src="assets/icons/plus.svg" class="icon-sm icon-black" alt=""> Frame vacío</button>
+                            <button class="btn-pildora btn-secundario at-btn-sm" data-cr-frame="del"><img src="assets/icons/trash.svg" class="icon-sm icon-black" alt=""> Borrar</button>
+                            <button class="btn-pildora btn-secundario at-btn-sm" data-cr-frame="left" title="Mover antes"><img src="assets/icons/chevron-left.svg" class="icon-sm icon-black" alt=""> Antes</button>
+                            <button class="btn-pildora btn-secundario at-btn-sm" data-cr-frame="right" title="Mover después">Después <img src="assets/icons/chevron-right.svg" class="icon-sm icon-black" alt=""></button>
+                        </div>
+                        <div class="at-row at-row-center at-wrap">
+                            <div class="fps-control-bar inner-glass-box at-fps-bar"><button class="btn-fps" id="crFpsDown">-</button><span id="crFps">24 FPS</span><button class="btn-fps" id="crFpsUp">+</button></div>
+                            <label class="tool-btn at-check"><input type="checkbox" id="crLoop" data-no-history> Bucle</label>
+                            <label class="tool-btn at-check" title="Ver el frame anterior transparente"><input type="checkbox" id="crOnion" checked data-no-history> Papel cebolla</label>
+                        </div>
+                    </div>
+
+                    <div class="psych-panel at-panel">
+                        <h3 class="at-h3">Piezas e imágenes</h3>
+                        <input type="file" id="crPartsInput" class="hidden-file" accept="image/png,image/webp,image/jpeg,.png,.webp,.jpg,.jpeg,.zip" multiple data-no-history>
+                        <button class="btn-pildora at-up at-cr-upload" id="crPartsBtn"><img src="assets/icons/upload.svg" class="icon icon-black" alt=""> Subir imágenes o .zip</button>
+                        <label class="at-mini at-cr-opt"><input type="checkbox" id="crTrim" checked data-no-history> Recortar bordes transparentes (se acomodan solas si todas tienen el mismo lienzo)</label>
+                        <div class="at-cr-parts" id="crParts"></div>
+                        <button class="btn-pildora btn-secundario at-btn-sm" id="crSeqBtn" title="idle0000.png, idle0001.png... se vuelven la animación idle"><img src="assets/icons/film.svg" class="icon-sm icon-black" alt=""> Crear animaciones desde los nombres</button>
+
+                        <h3 class="at-h3">Pieza seleccionada</h3>
+                        <div class="at-muted at-small" id="crSelLbl">Toca una pieza en el lienzo o en la lista.</div>
+                        <div class="at-seg" id="crScope">
+                            <button type="button" data-scope="frame" class="sel">Solo este frame</button>
+                            <button type="button" data-scope="all">Todos los frames</button>
+                        </div>
+                        <h3 class="at-h3">Paso (píxeles por toque)</h3>
+                        <div class="scan-chips at-steps" id="crSteps">
+                            <button type="button" data-step="1">1</button><button type="button" data-step="2">2</button><button type="button" data-step="3">3</button><button type="button" data-step="4">4</button><button type="button" data-step="5">5</button><button type="button" data-step="6">6</button><button type="button" data-step="7">7</button><button type="button" data-step="8">8</button><button type="button" data-step="9">9</button><button type="button" data-step="10">10</button>
+                        </div>
+                        <div class="at-pad-wrap">
+                            <div class="at-pad" id="crPad">
+                                <button type="button" data-dir="u" class="at-pad-u" title="Arriba">▲</button>
+                                <button type="button" data-dir="l" class="at-pad-l" title="Izquierda">◀</button>
+                                <button type="button" data-dir="zero" class="at-pad-c" title="Al centro (0, 0)">0</button>
+                                <button type="button" data-dir="r" class="at-pad-r" title="Derecha">▶</button>
+                                <button type="button" data-dir="d" class="at-pad-d" title="Abajo">▼</button>
+                            </div>
+                            <div class="at-grid2 at-pad-xy">
+                                <label class="at-field">X <input type="number" id="crX" class="inner-glass-box" step="1" value="0" data-no-history></label>
+                                <label class="at-field">Y <input type="number" id="crY" class="inner-glass-box" step="1" value="0" data-no-history></label>
+                                <label class="at-field">Escala % <input type="number" id="crScale" class="inner-glass-box" step="1" min="1" max="1000" value="100" data-no-history></label>
+                                <label class="at-field">Giro ° <input type="number" id="crRot" class="inner-glass-box" step="1" value="0" data-no-history></label>
+                                <label class="at-field">Opacidad % <input type="number" id="crAlpha" class="inner-glass-box" step="5" min="0" max="100" value="100" data-no-history></label>
+                                <label class="at-field">Alto % <input type="number" id="crScaleY" class="inner-glass-box" step="1" min="1" max="1000" value="100" title="Escala vertical (para estirar o aplastar)" data-no-history></label>
+                            </div>
+                        </div>
+                        <div class="at-row at-wrap at-cr-partbtns">
+                            <button class="tool-btn" data-cr-part="flip" title="Voltear horizontal"><img src="assets/icons/flip.svg" class="icon-sm icon-black" alt=""> Voltear</button>
+                            <button class="tool-btn" data-cr-part="rotl" title="Girar -15°"><img src="assets/icons/rotate.svg" class="icon-sm icon-black at-flip-x" alt=""> -15°</button>
+                            <button class="tool-btn" data-cr-part="rotr" title="Girar +15°"><img src="assets/icons/rotate.svg" class="icon-sm icon-black" alt=""> +15°</button>
+                            <button class="tool-btn" data-cr-part="up" title="Poner delante"><img src="assets/icons/arrow-up.svg" class="icon-sm icon-black" alt=""> Delante</button>
+                            <button class="tool-btn" data-cr-part="down" title="Poner detrás"><img src="assets/icons/arrow-down.svg" class="icon-sm icon-black" alt=""> Detrás</button>
+                            <button class="tool-btn" data-cr-part="remove" title="Quitar del frame"><img src="assets/icons/close.svg" class="icon-sm icon-black" alt=""> Quitar</button>
+                        </div>
+
+                        <h3 class="at-h3">Generar personaje</h3>
+                        <button class="btn-pildora btn-export at-cr-build" id="crBuild"><img src="assets/icons/bolt.svg" class="icon icon-black" alt=""> GENERAR PERSONAJE</button>
+                        <div class="opt-hint">Arma un atlas con tus piezas y lo abre en el conversor: ahí eliges la resolución, afinas offsets y descargas el <b>PNG + XML + JSON</b> listo para <b>characters/</b> (Psych Engine).</div>
                     </div>
                 </div>
             </div>
@@ -477,10 +667,13 @@
         </div>
     </div>
 
-    <script src="js/history.js?v=20"></script>
-    <script src="js/main.js?v=20" defer></script>
-    <script src="js/png_optimizer.js?v=20" defer></script>
-    <script src="js/atlas.js?v=20" defer></script>
+    <script src="js/history.js?v=21"></script>
+    <script src="js/main.js?v=21" defer></script>
+    <script src="js/png_optimizer.js?v=21" defer></script>
+    <script src="js/atlas.js?v=21" defer></script>
+    <script src="js/atlas_res.js?v=21" defer></script>
+    <script src="js/atlas_tuner.js?v=21" defer></script>
+    <script src="js/atlas_creator.js?v=21" defer></script>
 
     <script>
         if ('serviceWorker' in navigator) {
