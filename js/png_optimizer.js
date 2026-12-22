@@ -24,6 +24,11 @@
 
     // ---------- Nivel de compresión <-> número de colores ----------
     // Nivel 0 = sin pérdida. Niveles 1-100 = de 256 colores a 16 (escala logarítmica, que es como cambia el peso).
+    const ESTE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
+    let alAvanzar = null, etapa = { n: 1, de: 1, texto: '' };
+    function paso(n, de, texto) { etapa = { n, de, texto }; }
+    function avisar(hecho, total) { if (alAvanzar) alAvanzar({ ...etapa, hecho, total }); }
+
     function levelToColors(level) {
         if (level <= 0) return 0;
         const t = (Math.min(100, level) - 1) / 99;
@@ -64,6 +69,7 @@
         const keys = [], counts = [];
         let prevKey = -1, prevId = -1, opaque = true, visible = 0, soft = 0;
         for (let i = 0; i < u32.length; i++) {
+            if ((i & 1048575) === 0) avisar(i, u32.length);
             let k = u32[i];
             if ((k >>> 24) === 0) k = 0;           // todo píxel invisible es el mismo color (0,0,0,0)
             if (k === prevKey) { counts[prevId]++; continue; }
@@ -331,7 +337,7 @@
         ints.forEach((c, j) => toFeature(c[0], c[1], c[2], c[3], PF, j * 4));
         // Asignar cada color único a su color final más cercano
         const map = new Int32Array(an.unique);
-        for (let i = 0; i < an.unique; i++) map[i] = an.keys[i] === 0 ? ints.findIndex(c => c[3] === 0) : nearest(an.F, i * 4, PF, ints.length);
+        for (let i = 0; i < an.unique; i++) { if ((i & 4095) === 0) avisar(i, an.unique); map[i] = an.keys[i] === 0 ? ints.findIndex(c => c[3] === 0) : nearest(an.F, i * 4, PF, ints.length); }
         return finalizePalette(rgba, ints.length, map, an, false);
     }
 
@@ -412,7 +418,16 @@
     }
     const SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
     function deflate(raw) {
-        return global.pako.deflate(raw, { level: 9, memLevel: 9 });
+        if (!alAvanzar) return global.pako.deflate(raw, { level: 9, memLevel: 9 });
+        // Por partes, para informar cuántos bytes van
+        const d = new global.pako.Deflate({ level: 9, memLevel: 9 }), PARTE = 262144;
+        for (let o = 0; o < raw.length; o += PARTE) {
+            avisar(o, raw.length);
+            d.push(raw.subarray(o, o + PARTE), o + PARTE >= raw.length);
+        }
+        if (d.err) throw new Error(d.msg || 'no se pudo comprimir la imagen');
+        avisar(raw.length, raw.length);
+        return d.result;
     }
 
     // Índice de paleta de cada píxel (sin difuminado): cada color único va a su color más cercano
@@ -530,8 +545,11 @@
     // Se prueban "sin filtro" y "filtro adaptativo por fila" y se queda el más pequeño
     // (en sprites con mucho fondo transparente suele ganar "sin filtro").
     function encodeTruecolor(an) {
+        const dos = an.width * an.height <= 16e6;
+        paso(2, dos ? 3 : 2, 'Comprimiendo sin pérdida');
         const a = encodeTruecolorWith(an, false);
         if (an.width * an.height > 16e6) return a;     // imágenes gigantes: la segunda prueba tardaría demasiado
+        paso(3, 3, 'Probando otra forma de comprimir');
         const b = encodeTruecolorWith(an, true);
         return a.length <= b.length ? a : b;
     }
@@ -588,16 +606,19 @@
         const colors = levelToColors(level);
         if (colors === 0) {
             if (an.unique <= MAX_COLORS) {
+                paso(2, 2, 'Comprimiendo la imagen');
                 const q = quantize(an, an.unique);
                 return { bytes: encodeIndexed(an, q, buildIndexPlain(an, q)), colors: q.colors, psnr: Infinity, lossless: true, dithered: false };
             }
             return { bytes: encodeTruecolor(an), colors: an.unique, psnr: Infinity, lossless: true, dithered: false };
         }
+        paso(2, 3, 'Eligiendo la mejor paleta de colores');
         const q = quantize(an, colors, { iterations: opts.iterations || 8 });
         // Difuminado selectivo solo si se pide ({ dither: true }): en sprites de FNF suele sumar peso sin mejorar
         const dither = opts.dither === true && !q.lossless;
         const idx = dither ? buildIndexDithered(an, q, opts.ditherStrength || 0.85) : buildIndexPlain(an, q);
         const psnr = dither ? measureIndex(an, q, idx) : q.psnr;
+        paso(3, 3, 'Comprimiendo la imagen');
         return { bytes: encodeIndexed(an, q, idx), colors: q.colors, psnr, psnrSoft: q.psnrSoft, psnrSmooth: q.psnrSmooth, lossless: q.lossless, dithered: dither };
     }
 
@@ -610,7 +631,23 @@
     }
 
     // Nivel recomendado: la mayor compresión que mantiene la calidad objetivo (dB de PSNR visible)
-    function recommend(an, targetPsnr = RECOMMENDED_PSNR) {
+    function recommend(an, targetPsnr) {
+        const g = buscarNivel(an, targetPsnr);
+        for (;;) { const r = g.next(); if (r.done) return r.value; }
+    }
+
+    // Igual que recommend, pero cede la pantalla entre prueba y prueba e informa cuántas van
+    async function recommendAsync(an, alProbar) {
+        const g = buscarNivel(an), TOTAL = 7;      // búsqueda binaria entre 100 niveles: 7 pruebas como máximo
+        for (let n = 0; ; n++) {
+            if (alProbar) alProbar(Math.min(n, TOTAL), TOTAL);
+            await new Promise(r => setTimeout(r, 0));
+            const r = g.next();
+            if (r.done) return r.value;
+        }
+    }
+
+    function* buscarNivel(an, targetPsnr = RECOMMENDED_PSNR) {
         if (an.unique <= MAX_COLORS) {
             return { level: colorsToLevel(Math.max(MIN_COLORS, an.unique)), colors: an.unique, psnr: Infinity, lossless: true };
         }
@@ -624,6 +661,7 @@
             const mid = (lo + hi) >> 1;
             const q = estimateQuality(an, mid);
             if (q.psnr >= targetPsnr && q.psnrSmooth >= needSmooth) { best = mid; bestQ = q; lo = mid + 1; } else { hi = mid - 1; }
+            yield mid;
         }
         if (!bestQ) bestQ = estimateQuality(an, 1);
         return { level: best, colors: bestQ.colors, psnr: bestQ.psnr, lossless: false, largeGradients: needSmooth > 0 };
@@ -638,5 +676,45 @@
         return 'Baja (se notan los cambios)';
     }
 
-    global.PNGOptimizer = { analyze, compress, estimateQuality, recommend, levelToColors, colorsToLevel, qualityLabel, setWeightPower: (p) => { WEIGHT_POWER = p; } };
+    // ---------- Avance real y trabajo en segundo plano ----------
+    // compressAsync comprime en un Worker (este mismo archivo): la pantalla no se congela y cada paso informa
+    // cuántos píxeles, colores o bytes lleva. Si el navegador no puede crear el Worker, comprime aquí mismo.
+    function compressAsync(an, level, opts, aviso) {
+        const aqui = () => new Promise(r => setTimeout(r, 30)).then(() => compress(an, level, opts));
+        const pako = global.document && [...document.scripts].find(s => /pako/.test(s.src));
+        if (typeof Worker === 'undefined' || !pako) return aqui();
+        return new Promise((ok, no) => {
+            let w;
+            try { w = new Worker(ESTE); } catch (e) { return aqui().then(ok, no); }
+            const cerrar = () => w.terminate();
+            w.onerror = (e) => { if (e.preventDefault) e.preventDefault(); cerrar(); aqui().then(ok, no); };
+            w.onmessage = ({ data: m }) => {
+                if (m.avance) { if (aviso) aviso(m.avance); return; }
+                cerrar();
+                if (m.error) aqui().then(ok, no); else ok(m.r);
+            };
+            w.postMessage({ pako: pako.src, w: an.width, h: an.height, u32: an.u32, level, opts });
+        });
+    }
+
+    if (typeof document === 'undefined' && typeof importScripts === 'function') {
+        global.onmessage = ({ data: d }) => {
+            try {
+                importScripts(d.pako);
+                let ultimo = 0;
+                alAvanzar = (a) => {
+                    const t = Date.now();
+                    if (t - ultimo < 60 && a.hecho < a.total) return;
+                    ultimo = t;
+                    global.postMessage({ avance: a });
+                };
+                paso(1, 0, 'Contando los colores');
+                const an = analyze({ width: d.w, height: d.h, data: new Uint8Array(d.u32.buffer, d.u32.byteOffset, d.u32.byteLength) });
+                const r = compress(an, d.level, d.opts || {});
+                global.postMessage({ r }, [r.bytes.buffer]);
+            } catch (e) { global.postMessage({ error: String(e && e.message || e) }); }
+        };
+    }
+
+    global.PNGOptimizer = { compressAsync, recommendAsync, analyze, compress, estimateQuality, recommend, levelToColors, colorsToLevel, qualityLabel, setWeightPower: (p) => { WEIGHT_POWER = p; } };
 })(typeof window !== 'undefined' ? window : this);

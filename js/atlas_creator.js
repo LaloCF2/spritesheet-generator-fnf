@@ -482,13 +482,13 @@
 
     async function importFiles(files) {
         const list = [];
-        if (typeof mostrarCargaGlobal === 'function') mostrarCargaGlobal('Leyendo imágenes...');
+        if (typeof mostrarCargaGlobal === 'function') mostrarCargaGlobal('IMPORTANDO PIEZAS', 'Leyendo las imágenes...');
         try {
             for (const f of files) {
                 if (/\.zip$/i.test(f.name)) {
                     if (typeof JSZip === 'undefined') throw new Error('No se pudo cargar el lector de ZIP.');
                     const z = await JSZip.loadAsync(f);
-                    const ents = Object.values(z.files).filter(e => !e.dir && !/(^|\/)(__MACOSX|\.)/.test(e.name) && /\.(png|webp|jpe?g)$/i.test(e.name));
+                    const ents = Object.values(z.files).filter(e => !e.dir && !/(^|\/)(__MACOSX|\.)/.test(e.name) && /\.(png|webp|jpe?g)$/i.test(e.name) && window.Importador.sano(f, e.name));
                     for (const e of ents) list.push({ name: nameFromPath(e.name), blob: await e.async('blob') });
                 } else if (/\.(png|webp|jpe?g|gif|bmp)$/i.test(f.name) || (f.type || '').startsWith('image/')) {
                     list.push({ name: nameFromPath(f.name), blob: f });
@@ -500,6 +500,8 @@
             const fresh = !C.anims.some(a => a.frames.some(f => f.items.length));
             const added = [];
             for (const it of list) {
+                Carga.avance(list.indexOf(it), list.length, { unidad: 'imágenes', detalle: 'Recortando ' + it.name });
+                await Carga.respirar();
                 try { added.push(makePart(it.name, await loadBitmap(it.blob), it.blob, trim)); }
                 catch (e) { if (window.UI) window.UI.log('warn', `Creador · ${it.name}: ${e.message}`); }
             }
@@ -667,7 +669,7 @@
         const base = sanitize(C.name) || 'mi_personaje';
         const anims = C.anims.filter(a => a.frames.some(f => f.items.some(it => partById(it.p))));
         if (!anims.length) { toast('Pon al menos una pieza en algún frame antes de generar el personaje.', 'warn'); return; }
-        if (typeof mostrarCargaGlobal === 'function') mostrarCargaGlobal('Armando el personaje...');
+        if (typeof mostrarCargaGlobal === 'function') mostrarCargaGlobal('ARMANDO EL PERSONAJE', 'Acomodando las piezas...');
         try {
             const used = new Set();
             anims.forEach(a => a.frames.forEach(f => f.items.forEach(it => { if (partById(it.p)) used.add(it.p); })));
@@ -772,10 +774,7 @@
         z.file('proyecto.json', JSON.stringify(meta, null, 1));
         for (const p of C.parts) z.file('piezas/' + p.id + '_' + p.name + '.png', await partBlob(p));
         const blob = await z.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = sanitize(C.name) + '_proyecto.zip';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        if (!(await Carga.descargar(blob, sanitize(C.name) + '_proyecto.zip'))) return;
         toast('Proyecto guardado. Ábrelo después con "Abrir proyecto".', 'ok');
     }
 
@@ -939,7 +938,7 @@
             e.preventDefault(); e.stopImmediatePropagation();
             const o = $('dragOverlay'); if (o) { o.style.display = 'none'; o.classList.remove('active'); }
             const files = e.dataTransfer && e.dataTransfer.files ? [...e.dataTransfer.files] : [];
-            if (files.length) importFiles(files);
+            window.Importador.soltarEn('crPartsInput', files);
         }, true);
         window.addEventListener('resize', () => { if (C.on) { C.view = null; draw(); } });
 

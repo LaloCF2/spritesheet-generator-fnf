@@ -1,7 +1,7 @@
 // ==========================================
 // NÚCLEO GLOBAL, VARIABLES Y FUNCIONES
 // ==========================================
-const CURRENT_VERSION = '1.6.0';
+const CURRENT_VERSION = '1.7.0';
 
 window.showChangelog = function (onlyLatest = false) {
     let modChangelog = document.getElementById('changelogModal');
@@ -27,7 +27,7 @@ window.showChangelog = function (onlyLatest = false) {
 
     if (typeof CHANGELOG_DATA === 'undefined') {
         let script = document.createElement('script');
-        script.src = 'js/changelog.js?v=' + CURRENT_VERSION + '-r4';
+        script.src = 'js/changelog.js?v=' + CURRENT_VERSION + '-r1';
         script.onload = () => window.showChangelog(onlyLatest);
         document.head.appendChild(script);
         return;
@@ -106,7 +106,8 @@ window.onload = () => {
     }
 
     setTimeout(() => {
-        ocultarCargaGlobal();
+        // Solo se quita el cargador de arranque: si ya hay una importación en curso, no se toca
+        if (!window.Carga || !window.Carga.abierta) ocultarCargaGlobal();
         checkMobileData();
     }, 500);
 };
@@ -144,18 +145,13 @@ function checkMobileData() {
     document.body.insertAdjacentHTML('beforeend', modalHTML);
 }
 
-function mostrarCargaGlobal(mensaje) {
-    let gl = document.getElementById('globalLoader');
-    let gt = document.getElementById('globalLoaderText');
-    if (gl) {
-        if (gt) gt.innerHTML = mensaje || "Cargando...";
-        gl.classList.remove('hidden');
-    }
+// La ventana de carga (porcentaje, tiempo y avance reales) vive en js/carga.js
+function mostrarCargaGlobal(mensaje, detalle) {
+    window.Carga.mostrar(mensaje || "Cargando...", detalle);
 }
 
 function ocultarCargaGlobal() {
-    let gl = document.getElementById('globalLoader');
-    if (gl) gl.classList.add('hidden');
+    window.Carga.ocultar();
 
     if (typeof window.autoSaveHistory === 'function') {
         setTimeout(window.autoSaveHistory, 1000);
@@ -460,6 +456,7 @@ window.setImportButtonState = function (targetElem, state, details = {}) {
 };
 
 window.validateAndProcessFile = async function (inputElem, expectedType, callbacks = {}) {
+    inputElem._alFallar = callbacks.onError || null;   // lo llama js/importador.js si el siguiente archivo está dañado
     let file = inputElem.files ? inputElem.files[0] : null;
     if (!file) {
         window.setImportButtonState(inputElem, 'reset');
@@ -762,9 +759,6 @@ window.duplicarActualAfinador = function () {
 };
 
 async function openWindow(winId) {
-    mostrarCargaGlobal("Cargando sección...");
-    await pensar(50); // Creador de Blur
-
     document.querySelectorAll('.window-content').forEach(el => el.classList.remove('active'));
 
     let win = document.getElementById(winId);
@@ -781,7 +775,7 @@ async function openWindow(winId) {
     if (winId === 'win-orden' && typeof renderTimelineSecuenciador === 'function') { renderTimelineSecuenciador(); }
     if (winId === 'win-escaner' && typeof actualizarCSSCamera === 'function') { actualizarCSSCamera(); dibujarContornos(); }
 
-    setTimeout(() => { ocultarCargaGlobal(); }, 200);
+    if (typeof window.autoSaveHistory === 'function') setTimeout(window.autoSaveHistory, 1000);
 }
 
 function toggleNavButtons() {
@@ -812,16 +806,11 @@ function initMode(mode) {
 }
 const pensar = (ms) => new Promise(res => setTimeout(res, ms));
 function showLoader(titulo, mensaje) {
-    if (!mensaje) {
-        mostrarCargaGlobal(titulo || "Cargando...");
-        return;
-    }
-    let html = `<div style="font-size: 1.15rem; font-weight: 800; color: #00e5ff; margin-bottom: 6px; letter-spacing: 0.5px; text-shadow: 0 0 10px rgba(0,229,255,0.4);">${titulo}</div><div style="font-size: 0.92rem; color: #eee; line-height: 1.45;">${mensaje}</div>`;
-    mostrarCargaGlobal(html);
+    mostrarCargaGlobal(titulo || "Cargando...", mensaje);
 }
 
 function loadMainImage(file, callback) {
-    if (!file) return; mostrarCargaGlobal("Cargando imagen PNG..."); nombreArchivo = file.name;
+    if (!file) return; mostrarCargaGlobal("ABRIENDO LA IMAGEN", "Preparando el PNG en pantalla..."); nombreArchivo = file.name;
     window.lastResizeFactor = 1.0;
     window.totalResizeFactor = 1.0;
     window.atlasFrame0Original = null;
@@ -885,6 +874,7 @@ document.getElementById('modImage')?.addEventListener('change', async (e) => {
 });
 
 document.getElementById('modXML')?.addEventListener('change', async (e) => {
+    if (document.getElementById('modAstc')) return;   // Optimizador ASTC + XML: lo maneja js/astc_xml.js
     await window.validateAndProcessFile(e.target, 'xml', {
         onSuccess: (file, data) => {
             tX2 = file;
@@ -900,7 +890,7 @@ function checkDual(mode) {
     let imgF = tI2; let xmlF = tX2;
     if (imgF && xmlF) {
         appMode = mode; toggleNavButtons();
-        loadMainImage(imgF, () => { let reader = new FileReader(); reader.onload = (e) => { parseSparrowXML(e.target.result); finalizarCargaGeneral(mode); }; reader.readAsText(xmlF); });
+        loadMainImage(imgF, () => { let reader = new FileReader(); reader.onload = (e) => { parseSparrowXML(e.target.result); finalizarCargaGeneral(mode); window.Importador.cotejarAtlas(e.target.result, imgOriginal.width, imgOriginal.height); }; reader.readAsText(xmlF); });
     }
 }
 
@@ -972,21 +962,12 @@ function soltarArchivos(files) {
     const ext = (f) => (f.name.includes('.') ? f.name.split('.').pop().toLowerCase() : '');
     const esImg = (f) => ['png', 'jpg', 'jpeg', 'webp'].includes(ext(f));
     const pagina = (location.pathname.split('/').pop() || 'index.html').replace(/\.html?$/i, '');
-    const meter = (id, lista) => {
-        const inp = document.getElementById(id);
-        if (!inp || !lista.length) return false;
-        const dt = new DataTransfer();
-        (inp.multiple ? lista : lista.slice(0, 1)).forEach(f => dt.items.add(f));
-        inp.files = dt.files;
-        inp.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
-    };
+    const meter = (id, lista) => window.Importador.soltarEn(id, lista);
     const de = (tipo) => files.filter(f => (tipo === 'img' ? esImg(f) : ext(f) === tipo));
     let usado = false;
 
     if (pagina === 'audio') {
-        const audios = files.filter(f => ['ogg', 'mp3', 'wav', 'zip'].includes(ext(f)));
-        if (audios.length && typeof audioAgregarArchivos === 'function') { audioAgregarArchivos(audios); usado = true; }
+        usado = meter('audioUpload', files.filter(f => ['ogg', 'mp3', 'wav', 'zip'].includes(ext(f))));
     } else if (pagina === 'compresor') {
         usado = meter('imgCompresorUpload', de('png').concat(de('img')));
     } else if (pagina === 'escaner') {
@@ -998,7 +979,7 @@ function soltarArchivos(files) {
     } else if (pagina === 'optimizador') {
         // Primero la imagen y el XML; el JSON después, cuando ya hay frames
         usado = meter('modImage', de('png')) | meter('modXML', de('xml'));
-        if (de('json').length) { setTimeout(() => meter('jsonUpdateUpload', de('json')), usado ? 1500 : 0); usado = true; }
+        if (de('json').length) { window.Importador.libre().then(() => setTimeout(() => meter('jsonUpdateUpload', de('json')), usado ? 1500 : 0)); usado = true; }
     } else if (pagina === 'gif_sueltas') {
         usado = meter('gifSueltasUpload', de('img'));
     } else if (pagina === 'gif_png') {

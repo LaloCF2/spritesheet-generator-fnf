@@ -61,7 +61,7 @@
         if (!fileAstc || !fileXml) return;
 
         if (typeof mostrarCargaGlobal === 'function') {
-            mostrarCargaGlobal("Decodificando textura ASTC con WebAssembly...");
+            mostrarCargaGlobal("ABRIENDO LA TEXTURA", "Decodificando los bloques ASTC...");
         }
 
         try {
@@ -98,6 +98,7 @@
                 }
 
                 if (typeof ocultarCargaGlobal === 'function') ocultarCargaGlobal();
+                window.Importador.cotejarAtlas(xmlText, img.width, img.height);
             };
             img.onerror = () => {
                 if (typeof ocultarCargaGlobal === 'function') ocultarCargaGlobal();
@@ -119,7 +120,7 @@
         }
 
         if (typeof mostrarCargaGlobal === 'function') {
-            mostrarCargaGlobal("Invirtiendo orientación de la textura...");
+            mostrarCargaGlobal("GIRANDO LA TEXTURA", "Invirtiendo la orientación...");
         }
 
         setTimeout(() => {
@@ -193,7 +194,7 @@
         let jsonExportData = adj ? { name: window.uploadedAnimationJSON.name, content: JSON.stringify(adj.json, null, "\t") } : null;
 
         if (typeof mostrarCargaGlobal === 'function') {
-            mostrarCargaGlobal("Empaquetando atlas y deduplicando fotogramas...");
+            mostrarCargaGlobal("ARMANDO EL ATLAS", "Quitando frames repetidos y acomodando...");
         }
         await new Promise(r => setTimeout(r, 100));
 
@@ -237,7 +238,7 @@
 
         // Encode to ASTC
         if (typeof mostrarCargaGlobal === 'function') {
-            mostrarCargaGlobal("Comprimiendo nueva textura .ASTC para Android con WebAssembly...");
+            mostrarCargaGlobal("COMPRIMIENDO A ASTC", "Preparando la textura...");
         }
         await new Promise(r => setTimeout(r, 60));
 
@@ -248,14 +249,18 @@
                 blockX: blockX,
                 blockY: blockY,
                 quality: 'medium',
-                mode: 'safe'
+                mode: 'safe',
+                onProgress: Carga.avance
             });
         } catch (encErr) {
             console.warn("Aviso al comprimir ASTC, continuando con PNG:", encErr);
         }
 
         // Build ZIP
+        Carga.mostrar('CREANDO LA COPIA PNG', `${packCanvas.width}×${packCanvas.height} px`);
         packCanvas.toBlob(async function (blobPNG) {
+          try {
+            if (!blobPNG) throw new Error('El navegador se quedó sin memoria para crear la imagen.');
             let zip = new JSZip();
             zip.file(nombreZipPNG, blobPNG);
             zip.file(nombreZipXML, xml);
@@ -270,14 +275,9 @@
             if (informe) zip.file("informe_optimizacion.txt", informe);
 
             const content = await zip.generateAsync({ type: "blob" });
-            const aZip = document.createElement('a');
-            aZip.href = URL.createObjectURL(content);
-            aZip.download = finalBaseName + ".zip";
-            document.body.appendChild(aZip);
-            aZip.click();
-            document.body.removeChild(aZip);
-
+            const entregado = await Carga.descargar(content, finalBaseName + ".zip");
             if (typeof ocultarCargaGlobal === 'function') ocultarCargaGlobal();
+            if (!entregado) return;
 
             let msg = `¡Éxito! Atlas optimizado para Android.\n\n` +
                       `• Se eliminaron ${dupCount} fotogramas duplicados.\n` +
@@ -292,6 +292,11 @@
             }
             if (informe) msg += `  - informe_optimizacion.txt (qué cambió y qué sigue igual)\n`;
             alert(msg);
+          } catch (err) {
+            console.error(err);
+            ocultarCargaGlobal();
+            alert('❌ No se pudo exportar: ' + err.message);
+          }
         }, 'image/png');
     };
 
@@ -318,28 +323,13 @@
         if (overlay) overlay.style.display = 'none';
 
         if (e.dataTransfer && e.dataTransfer.files) {
+            const destino = { astc: 'modAstc', xml: 'modXML', json: 'jsonUpdateUpload' };
+            let usados = 0;
             for (let f of e.dataTransfer.files) {
-                let ext = f.name.split('.').pop().toLowerCase();
-                if (ext === 'astc' && inpAstc) {
-                    let dt = new DataTransfer();
-                    dt.items.add(f);
-                    inpAstc.files = dt.files;
-                    inpAstc.dispatchEvent(new Event('change'));
-                } else if (ext === 'xml' && inpXml) {
-                    let dt = new DataTransfer();
-                    dt.items.add(f);
-                    inpXml.files = dt.files;
-                    inpXml.dispatchEvent(new Event('change'));
-                } else if (ext === 'json') {
-                    const jsonInp = document.getElementById('jsonUpdateUpload');
-                    if (jsonInp) {
-                        let dt = new DataTransfer();
-                        dt.items.add(f);
-                        jsonInp.files = dt.files;
-                        jsonInp.dispatchEvent(new Event('change'));
-                    }
-                }
+                const id = destino[f.name.split('.').pop().toLowerCase()];
+                if (id && window.Importador.soltarEn(id, [f])) usados++;
             }
+            if (!usados && window.UI) window.UI.toast('Aquí van una textura .astc, su .xml y el .json del personaje.', 'warn');
         }
     });
 

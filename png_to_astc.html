@@ -6,12 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Convertir PNG a ASTC | Spritesheet Generator FNF'</title>
 
-    <link rel="stylesheet" href="css/themes.css?v=21">
-    <link rel="stylesheet" href="css/base.css?v=21">
-    <link rel="stylesheet" href="css/components.css?v=21">
-    <link rel="stylesheet" href="css/windows.css?v=21">
-    <link rel="stylesheet" href="css/ui.css?v=21">
-    <script src="js/ui.js?v=21"></script>
+    <link rel="stylesheet" href="css/themes.css?v=22">
+    <link rel="stylesheet" href="css/base.css?v=22">
+    <link rel="stylesheet" href="css/components.css?v=22">
+    <link rel="stylesheet" href="css/windows.css?v=22">
+    <link rel="stylesheet" href="css/ui.css?v=22">
+    <script src="js/ui.js?v=22"></script>
+    <script src="js/carga.js?v=22"></script>
+    <script src="js/importador.js?v=22"></script>
 
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1a1a2e">
@@ -22,9 +24,9 @@
 
     <!-- Arm astcenc WebAssembly Encoder + ASTC Engine -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="js/astcenc_data.js?v=21"></script>
-    <script src="js/astcenc.js?v=21"></script>
-    <script src="js/astc_engine.js?v=21"></script>
+    <script src="js/astcenc_data.js?v=22"></script>
+    <script src="js/astcenc.js?v=22"></script>
+    <script src="js/astc_engine.js?v=22"></script>
 
     <style>
         #win-png-to-astc {
@@ -155,43 +157,15 @@
                 max-height: 140px;
             }
         }
-
-        /* Spinner Vibrante de Alta Visibilidad para Compresión ASTC */
-        .ia-spinner-glow {
-            width: 72px;
-            height: 72px;
-            border: 5px solid rgba(0, 229, 255, 0.15);
-            border-top: 5px solid #00e5ff;
-            border-right: 5px solid #00ff88;
-            border-radius: 50%;
-            animation: iaSpin 0.9s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
-            box-shadow: 0 0 25px rgba(0, 229, 255, 0.45);
-            margin: 0 auto;
-        }
-
-        @keyframes iaSpin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
     </style>
 </head>
 
 <body>
-    <!-- SISTEMA DE CARGA GLOBAL CON CONTEO DE PORCENTAJE E IA -->
-    <div id="globalLoader" class="global-loader hidden" style="display: none;">
-        <div class="loader-content" style="max-width: 400px; padding: 28px 24px; background: rgba(12, 12, 24, 0.98); border: 1.5px solid rgba(0, 229, 255, 0.45); border-radius: 18px; box-shadow: 0 12px 50px rgba(0,0,0,0.9); text-align: center;">
-            <div class="ia-spinner-glow"></div>
-            <div id="loaderPercent" style="font-size: 2.6rem; font-weight: 900; color: #00ff88; text-shadow: 0 0 25px rgba(0,255,136,0.7); margin-top: 14px; letter-spacing: 1px;">0%</div>
-            <div class="loader-bar-bg" style="width: 100%; height: 10px; background: rgba(255,255,255,0.12); border-radius: 6px; overflow: hidden; margin: 12px 0 14px 0;">
-                <div id="loaderBarFill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #00e5ff, #00ff88); box-shadow: 0 0 10px rgba(0,255,136,0.8); transition: width 0.25s ease;"></div>
-            </div>
-            <p id="globalLoaderText"
-                style="color: white; font-weight: 800; font-size: 1.05rem; margin: 0; text-shadow: 0 2px 4px rgba(0,0,0,0.6); line-height: 1.4;">
-                Subiendo imagen...
-            </p>
-            <div id="globalLoaderSubtext" style="color: #00e5ff; font-size: 0.8rem; margin-top: 7px; line-height: 1.35;">
-                Iniciando motor de compresión inteligente...
-            </div>
+    <!-- SISTEMA DE CARGA GLOBAL (contenido en js/carga.js) -->
+    <div id="globalLoader" class="global-loader">
+        <div class="loader-content">
+            <div class="ia-spinner"></div>
+            <p id="globalLoaderText" style="color: white; font-weight: bold;">Iniciando...</p>
         </div>
     </div>
 
@@ -662,10 +636,10 @@
         <div class="modal-box modal-box-changelog"></div>
     </div>
 
-    <script src="js/history.js?v=21"></script>
-    <script src="js/main.js?v=21" defer></script>
-    <script src="js/psych_json.js?v=21" defer></script>
-    <script src="js/png_to_astc.js?v=21" defer></script>
+    <script src="js/history.js?v=22"></script>
+    <script src="js/main.js?v=22" defer></script>
+    <script src="js/psych_json.js?v=22" defer></script>
+    <script src="js/png_to_astc.js?v=22" defer></script>
     <script>
         window.addEventListener("DOMContentLoaded", () => {
             appMode = "ASTC";

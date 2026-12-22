@@ -605,19 +605,19 @@ body:not(.dark-mode) .window-content img[style*="invert(1)"]:not(button img):not
     color: var(--tool-accent) !important;
 }
 
-/* ---------- Cargador global ---------- */
+/* ---------- Cargador global (js/carga.js) ---------- */
 .global-loader {
-    background: rgba(8, 8, 20, 0.55) !important;
+    background: rgba(8, 8, 20, 0.62) !important;
+    height: 100dvh;
 }
 
-.global-loader .loader-content:not([style*="background"]) {
-    background: rgba(16, 17, 34, 0.92);
+.global-loader .loader-content {
+    background: rgba(16, 17, 34, 0.96);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 22px;
-    padding: 28px 30px 24px 30px;
-    min-width: min(88vw, 360px);
-    max-width: min(92vw, 520px);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--tool-accent-soft), 0 0 40px var(--tool-accent-glow);
+    padding: 26px 22px 20px;
+    width: min(90vw, 380px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 40px var(--tool-accent-glow);
 }
 
 .ia-spinner {
@@ -625,6 +625,191 @@ body:not(.dark-mode) .window-content img[style*="invert(1)"]:not(button img):not
     border-top-color: var(--tool-accent) !important;
     border-right-color: var(--tool-accent-2) !important;
     animation: spin 0.9s linear infinite !important;
+}
+
+.carga-anillo {
+    position: relative;
+    width: 148px;
+    height: 148px;
+}
+
+.carga-anillo svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+    overflow: visible;
+}
+
+.carga-anillo circle {
+    fill: none;
+    stroke-width: 9;
+}
+
+.carga-anillo .pista { stroke: rgba(255, 255, 255, 0.1); }
+
+.carga-anillo .arco {
+    stroke: url(#cargaColor);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.18s linear;
+}
+
+.carga-anillo .c1 { stop-color: var(--tool-accent); }
+.carga-anillo .c2 { stop-color: var(--tool-accent-2); }
+
+/* Paso que el navegador no permite medir: gira, sin porcentaje */
+.global-loader.indet .carga-anillo svg { animation: cargaGiro 1.1s linear infinite; }
+
+@keyframes cargaGiro {
+    from { transform: rotate(-90deg); }
+    to { transform: rotate(270deg); }
+}
+
+.carga-centro {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+}
+
+#loaderPercent {
+    color: #fff;
+    font-size: 2.1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.global-loader.indet #loaderPercent {
+    font-size: 1.25rem;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.carga-caja #globalLoaderText {
+    margin: 16px 0 0;
+    padding: 0;
+    color: #fff;
+    font-size: 1.02rem;
+    font-weight: 800;
+}
+
+#globalLoaderSubtext {
+    width: 100%;
+    min-height: 1.4em;
+    margin-top: 4px;
+    color: #b9bdd8;
+    font-size: 0.86rem;
+    line-height: 1.4;
+    text-align: center;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+}
+
+.carga-barra {
+    position: relative;
+    width: 100%;
+    height: 8px;
+    margin: 14px 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+}
+
+.carga-barra i {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--tool-accent), var(--tool-accent-2));
+    transition: width 0.18s linear;
+}
+
+.global-loader.indet .carga-barra i {
+    width: 32%;
+    transition: none;
+    animation: cargaPasa 1.3s ease-in-out infinite;
+}
+
+@keyframes cargaPasa {
+    from { transform: translateX(-110%); }
+    to { transform: translateX(330%); }
+}
+
+.carga-datos {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+}
+
+.carga-datos div {
+    min-width: 0;
+    padding: 8px 4px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    text-align: center;
+}
+
+.carga-datos small {
+    display: block;
+    color: #9ea3c4;
+    font-size: 0.7rem;
+}
+
+.carga-datos b {
+    display: block;
+    margin-top: 2px;
+    color: #fff;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.carga-lista {
+    width: 100%;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.carga-lista li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 2px;
+    color: #cfd2ea;
+    font-size: 0.82rem;
+}
+
+.carga-lista span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.carga-lista i {
+    flex: 0 0 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    font: 800 11px/14px system-ui, sans-serif;
+    text-align: center;
+    color: #10111f;
+}
+
+.carga-lista .e-espera { opacity: 0.5; }
+.carga-lista .e-leyendo i { border-top-color: var(--tool-accent); border-right-color: var(--tool-accent); animation: spin 0.8s linear infinite; }
+.carga-lista .e-ok i { background: #34d399; border-color: #34d399; }
+.carga-lista .e-aviso i { background: #fbbf24; border-color: #fbbf24; }
+.carga-lista .e-mal i { background: #fb7185; border-color: #fb7185; }
+.carga-lista .e-mal span { color: #fda4af; }
+
+@media (max-height: 520px) {
+    .carga-anillo { width: 92px; height: 92px; }
+    #loaderPercent { font-size: 1.35rem; }
+    .global-loader .loader-content { padding: 14px 18px; }
 }
 
 /* ==========================================================================

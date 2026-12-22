@@ -262,13 +262,12 @@
         if (!R.ctx || R.busy) { if (!R.ctx) toast('Primero sube una textura .astc.', 'warn'); return; }
         R.busy = true;
         const btn = $('btnRdoRun'); btn.disabled = true;
-        if (typeof mostrarCargaGlobal === 'function') mostrarCargaGlobal('Optimizando bloques...');
-        const lt = $('globalLoaderText');
+        if (typeof mostrarCargaGlobal === 'function') mostrarCargaGlobal('OPTIMIZANDO BLOQUES', 'Buscando bloques iguales, lisos y transparentes...');
         try {
             await sleep(40);
             const t0 = performance.now();
-            const res = await optimize(R.ctx, R.level, (p) => { if (lt) lt.textContent = `Optimizando bloques... ${Math.round(p * 100)}%`; });
-            if (lt) lt.textContent = 'Midiendo el peso dentro del ZIP...';
+            const res = await optimize(R.ctx, R.level, (p) => Carga.avance(Math.round(p * R.ctx.n), R.ctx.n, { unidad: 'bloques' }));
+            Carga.mostrar('MIDIENDO EL RESULTADO', 'Peso dentro del ZIP y calidad...');
             await sleep(10);
             const zip1 = await deflateSize(res.bytes);
             const q = quality(R.ctx, res.bytes);
@@ -302,15 +301,10 @@
     function download(asZip) {
         if (!R.result) return;
         const name = (R.file ? R.file.name : 'textura.astc').replace(/\.[^.]+$/, '');
-        const go = (blob, fn) => {
-            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn;
-            document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        };
-        if (!asZip) { go(new Blob([R.result.bytes], { type: 'application/octet-stream' }), name + '.astc'); return; }
+        if (!asZip) { Carga.descargar(new Blob([R.result.bytes], { type: 'application/octet-stream' }), name + '.astc'); return; }
         if (typeof JSZip === 'undefined') { toast('No se pudo cargar el creador de ZIP.', 'err'); return; }
         const z = new JSZip(); z.file(name + '.astc', R.result.bytes);
-        z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } }).then(b => go(b, name + '_astc.zip'));
+        z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 9 } }).then(b => Carga.descargar(b, name + '_astc.zip')).catch(e => toast('No se pudo crear el ZIP: ' + e.message, 'err'));
     }
 
     function setMode(m) {

@@ -41,6 +41,10 @@ Esta aplicación funciona al 100% del lado del cliente.
 ### 🎵 7. Compresor de Audio OGG y Creador de GIF
 * Comprime canciones (con detección de BPM) y crea GIFs desde spritesheets, XML o imágenes sueltas.
 
+### 🛡️ 8. Importación y carga con datos reales
+* Cada archivo se revisa por dentro (PNG, XML, JSON, OGG, ASTC, ZIP...) y te avisa cuál está dañado y por qué.
+* La ventana de carga muestra porcentaje, tiempo y cantidad medidos del trabajo real.
+
 ---
 
 ## 📱 Compatibilidad Móvil Avanzada

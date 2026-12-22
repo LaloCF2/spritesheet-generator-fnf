@@ -415,6 +415,11 @@
         });
     });
 
+    // Con los dos archivos puestos: ¿el XML es de esta imagen?
+    async function cotejar() {
+        if (currentImage && currentXmlFile) window.Importador.cotejarAtlas(await currentXmlFile.text(), currentImage.naturalWidth || currentImage.width, currentImage.naturalHeight || currentImage.height);
+    }
+
     // Input PNG listener
     if (pngFileInput) {
         pngFileInput.addEventListener('change', async (e) => {
@@ -437,6 +442,7 @@
 
                     if (configContainer) configContainer.style.display = 'block';
                     if (resultContainer) resultContainer.style.display = 'none';
+                    cotejar();
                 },
                 onError: () => {
                     currentPngFile = null;
@@ -485,6 +491,7 @@
                     }
 
                     refreshPlan();
+                    cotejar();
                 },
                 onError: () => {
                     currentXmlFile = null;
@@ -649,45 +656,6 @@
         });
     }
 
-    // SISTEMA DE CARGA CON CONTEO DE PORCENTAJE (0 a 100%) Y FRASES INTELIGENTES
-    const globalLoader = document.getElementById('globalLoader');
-    const loaderPercent = document.getElementById('loaderPercent');
-    const loaderBarFill = document.getElementById('loaderBarFill');
-    const globalLoaderText = document.getElementById('globalLoaderText');
-    const globalLoaderSubtext = document.getElementById('globalLoaderSubtext');
-
-    function updateLoader(pct, title, subtext) {
-        const p = Math.min(100, Math.max(0, Math.round(pct)));
-        if (loaderPercent) loaderPercent.textContent = `${p}%`;
-        if (loaderBarFill) loaderBarFill.style.width = `${p}%`;
-        if (globalLoaderText && title) globalLoaderText.textContent = title;
-        if (globalLoaderSubtext && subtext) globalLoaderSubtext.textContent = subtext;
-    }
-
-    function showLoader() {
-        if (globalLoader) {
-            globalLoader.classList.remove('hidden');
-            globalLoader.style.setProperty('display', 'flex', 'important');
-            globalLoader.style.setProperty('opacity', '1', 'important');
-            globalLoader.style.setProperty('visibility', 'visible', 'important');
-            globalLoader.style.setProperty('pointer-events', 'auto', 'important');
-            updateLoader(0, 'Subiendo imagen...', 'Iniciando transferencia de textura a memoria...');
-        }
-    }
-
-    function hideLoader() {
-        if (globalLoader) {
-            globalLoader.classList.add('hidden');
-            globalLoader.style.setProperty('display', 'none', 'important');
-            globalLoader.style.setProperty('opacity', '0', 'important');
-            globalLoader.style.setProperty('visibility', 'hidden', 'important');
-            globalLoader.style.setProperty('pointer-events', 'none', 'important');
-        }
-    }
-
-    // Inicializar oculto en carga de página
-    hideLoader();
-
     let currentDecodedCanvas = null;
     let isProcessing = false;
 
@@ -700,9 +668,8 @@
         }
 
         isProcessing = true;
-        showLoader();
-        // Dar tiempo al navegador para renderizar el spinner y el modal antes de procesar
-        await new Promise(r => setTimeout(r, 60));
+        Carga.mostrar('PREPARANDO LA TEXTURA', 'Armando la imagen a comprimir...');
+        await new Promise(r => setTimeout(r, 40));   // deja que se pinte la ventana
 
         try {
             const { bx, by } = getSelectedBlock();
@@ -716,35 +683,6 @@
             const targetH = plan.height;
             const isFlipped = chkFlipY && chkFlipY.checked;
             const bpp = (128 / (bx * by)).toFixed(2);
-
-            // FASE 1: Subiendo imagen... (0% -> 18%)
-            updateLoader(0, 'Subiendo imagen...', 'Transfiriendo buffer de píxeles PNG a la memoria interna...');
-            await new Promise(r => setTimeout(r, 260));
-            updateLoader(8, 'Subiendo imagen...', 'Reservando buffer GPU y cargando cabeceras...');
-            await new Promise(r => setTimeout(r, 260));
-            updateLoader(18, 'Subiendo imagen...', 'Carga en memoria completada.');
-            await new Promise(r => setTimeout(r, 200));
-
-            // FASE 2: Leyendo imagen... (18% -> 38%)
-            updateLoader(22, 'Leyendo imagen...', `Analizando canal RGBA (${origW}×${origH} px) y espacio de color...`);
-            await new Promise(r => setTimeout(r, 220));
-            updateLoader(30, 'Leyendo imagen...', 'Evaluando mapa alfa y transparencia de fotogramas...');
-            await new Promise(r => setTimeout(r, 220));
-            updateLoader(38, 'Leyendo imagen...', currentXmlData ? `Sincronizando ${currentXmlData.count} fotogramas del XML Sparrow...` : 'Escaneando límites y distribución de fotogramas...');
-            await new Promise(r => setTimeout(r, 200));
-
-            // FASE 3: Escaneo IA: Eliminando halos y purgando fondos... (38% -> 68%)
-            let scanSubtext = 'Escaneando imagen y eliminando residuos de fondo...';
-            if (mode === 'normal') {
-                scanSubtext = 'Limpieza normal de alpha y extensión de color en bordes...';
-            } else if (mode === 'framebyframe') {
-                scanSubtext = currentXmlData ? `Alineando ${currentXmlData.count} frames XML, enmascarando cajas y purgando halos...` : 'Escaneo multi-pasada en toda la imagen: extinguiendo fondos blanco/morado...';
-            } else if (mode === 'advanced') {
-                scanSubtext = 'IA Profunda multi-pasada: erradicando croma de escenario, de-fringing y sellando bordes...';
-            }
-
-            updateLoader(45, 'Escaneo IA: Eliminando halos y purgando fondos...', scanSubtext);
-            await new Promise(r => setTimeout(r, 250));
 
             // Imagen de origen DE PIE (solo se invierte si el usuario indica que su PNG está de cabeza)
             const source = isFlipped ? window.ASTCEngine.flipCanvasVertical(currentImage) : currentImage;
@@ -763,16 +701,9 @@
                 ctx.drawImage(source, 0, 0, targetW, targetH);
             }
 
-            updateLoader(55, 'Escaneo IA: Eliminando halos y purgando fondos...', 'Detectando croma de escenario Flash/Photoshop (blanco / púrpura)...');
-            await new Promise(r => setTimeout(r, 250));
-            updateLoader(65, 'Escaneo IA: Eliminando halos y purgando fondos...', 'Fondo purgado y bordes sellados sin contaminación.');
-            await new Promise(r => setTimeout(r, 180));
-
-            // FASE 4: Codificando textura ASTC nativa con Arm astcenc... (68% -> 88%)
-            updateLoader(72, 'Codificando textura ASTC nativa con Arm astcenc...', `Comprimiendo bloques ${bx}×${by} (${bpp} bpp) con ponderación alfa oficial...`);
-            await new Promise(r => setTimeout(r, 200));
-
             const startTime = performance.now();
+            Carga.mostrar('COMPRIMIENDO A ASTC', 'Limpiando bordes y transparencias...');
+            await Carga.ceder();
 
             // Cajas de los fotogramas en las coordenadas de la textura de salida
             const xmlFramesScaled = plan.pack
@@ -790,16 +721,13 @@
                 blockY: by,
                 mode: mode,
                 xmlFrames: xmlFramesScaled,
-                bleedAlpha: chkCleanAlpha ? chkCleanAlpha.checked : true
+                bleedAlpha: chkCleanAlpha ? chkCleanAlpha.checked : true,
+                onProgress: Carga.avance
             });
 
-            updateLoader(85, 'Codificando textura ASTC nativa con Arm astcenc...', 'Generando bloques físicos ASTC de 128 bits...');
-            await new Promise(r => setTimeout(r, 160));
-            updateLoader(90, 'Codificando textura ASTC nativa con Arm astcenc...', 'Empaquetando cabecera oficial de 16 bytes y finalizando binario...');
-            await new Promise(r => setTimeout(r, 160));
-
-            // FASE 5: Verificando integridad y decodificando prueba... (88% -> 99%)
-            updateLoader(94, 'Verificando integridad y decodificando prueba...', 'Decodificando textura ASTC generada con WebAssembly...');
+            const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+            Carga.mostrar('COMPROBANDO EL RESULTADO', 'Abriendo la textura creada y comparándola con tu PNG...');
+            await Carga.ceder();
 
             // Decodificar la textura ASTC generada para la vista previa:
             // el motor compensa la salida invertida del decodificador, así que se ve DE PIE igual que el PNG.
@@ -807,20 +735,8 @@
             const decodedCanvas = (decodedResult && decodedResult.canvas) ? decodedResult.canvas : decodedResult;
             currentDecodedCanvas = decodedCanvas;
 
-            updateLoader(98, 'Verificando integridad y decodificando prueba...', 'Auditoría IA de píxeles decodificados: buscando residuos o halos...');
-
             // Auditar la textura decodificada
             const audit = window.ASTCEngine.auditTexture(decodedCanvas, xmlFramesScaled);
-
-            updateLoader(99, 'Verificando integridad y decodificando prueba...', 'Textura decodificada y auditada con éxito.');
-            await new Promise(r => setTimeout(r, 200));
-
-            // FASE 6: ¡Rectificando textura final al 100%!
-            // El usuario pidió explícitamente: "y que en 100 se quede un buen rato para reitificar que todo se hizo perfectamente"
-            updateLoader(100, '¡Rectificando textura final al 100%!', 'Textura verificada y certificada sin fallas. Lista para FNF Android.');
-            await new Promise(r => setTimeout(r, 1400)); // Quedarse un buen rato en 100% como solicitó el usuario
-
-            const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
 
             currentAstcResult = {
                 ...result,
@@ -894,7 +810,7 @@
                     </div>`);
             }
 
-            hideLoader();
+            Carga.ocultar();
 
             if (resultContainer) {
                 resultContainer.style.display = 'block';
@@ -902,7 +818,7 @@
             }
         } catch (err) {
             console.error('Error al codificar ASTC:', err);
-            hideLoader();
+            Carga.ocultar();
             alert('❌ Error durante la compresión ASTC: ' + err.message);
         } finally {
             isProcessing = false;
@@ -995,14 +911,7 @@
     }
 
     function downloadBlob(blob, name) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        return Carga.descargar(blob, name);
     }
 
     // Genera el Sparrow XML que corresponde EXACTAMENTE a la textura .astc generada
@@ -1179,7 +1088,7 @@
                     else if (f.kind === 'txt') zip.file(f.name, buildReportTxt(plan, jsonAdj));
                 }
                 const blob = await zip.generateAsync({ type: 'blob' });
-                downloadBlob(blob, plan.zipName);
+                await downloadBlob(blob, plan.zipName);
             } catch (err) {
                 console.error('Error al generar ZIP:', err);
                 alert('❌ Error al generar el ZIP: ' + err.message);
@@ -1209,28 +1118,13 @@
 
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             const files = Array.from(e.dataTransfer.files);
-            const png = files.find(f => f.name.toLowerCase().endsWith('.png'));
-            const xml = files.find(f => f.name.toLowerCase().endsWith('.xml'));
-
-            if (png && pngFileInput) {
-                const dt = new DataTransfer();
-                dt.items.add(png);
-                pngFileInput.files = dt.files;
-                pngFileInput.dispatchEvent(new Event('change'));
-            }
-            if (xml && xmlFileInput) {
-                const dt = new DataTransfer();
-                dt.items.add(xml);
-                xmlFileInput.files = dt.files;
-                xmlFileInput.dispatchEvent(new Event('change'));
-            }
-            const json = files.find(f => f.name.toLowerCase().endsWith('.json'));
-            if (json && jsonFileInput) {
-                const dt = new DataTransfer();
-                dt.items.add(json);
-                jsonFileInput.files = dt.files;
-                jsonFileInput.dispatchEvent(new Event('change'));
-            }
+            const destino = { png: 'pngFileInput', xml: 'xmlFileInput', json: 'jsonFileInput' };
+            let usados = 0;
+            Object.keys(destino).forEach(ext => {
+                const f = files.find(x => x.name.toLowerCase().endsWith('.' + ext));
+                if (f && window.Importador.soltarEn(destino[ext], [f])) usados++;
+            });
+            if (!usados && window.UI) window.UI.toast('Aquí van una imagen .png, su .xml y el .json del personaje.', 'warn');
         }
     });
 

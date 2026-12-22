@@ -425,7 +425,7 @@ function renderFilasScan() {
 }
 
 document.getElementById('btnProcesar')?.addEventListener('click', () => {
-    showLoader("EJECUTANDO ESCANER", "Iniciando escaner...");
+    showLoader("ESCANEANDO LA HOJA", "Leyendo los píxeles...");
 
     setTimeout(async () => {
         try {
@@ -434,10 +434,7 @@ document.getElementById('btnProcesar')?.addEventListener('click', () => {
             const pixeles = ctx.getImageData(0, 0, w, h).data;
             const umbralAlpha = parseInt(document.getElementById('sliderCorte').value, 10) || 1;
             const N = scanSeparacion();
-            const txt = document.getElementById('globalLoaderText');
-            const progreso = (p) => {
-                if (txt) txt.innerHTML = `<div style="font-size:0.9rem; color:#aaa; margin-bottom:5px;">Analizando Imagen...</div><div style="font-size:2.5rem; font-weight:900; color:var(--accent); text-shadow: 0 0 10px rgba(0,229,255,0.5);">${Math.floor(p * 100)}%</div><div style="font-size:0.8rem; color:#ff4d88; margin-top:5px;">Separando frames (une piezas a ${N} px o menos).</div>`;
-            };
+            const progreso = (p) => Carga.avance(Math.round(p * h), h, { unidad: 'filas', detalle: `Separando frames (une piezas a ${N} px o menos)` });
             progreso(0);
             let cajas = await detectarIslasPrecisas(pixeles, w, h, umbralAlpha, N, progreso);
             cajas = unirContenidas(cajas);
@@ -485,7 +482,7 @@ async function leerSueltas(files) {
         if (/\.zip$/i.test(f.name)) {
             if (typeof JSZip === 'undefined') throw new Error('No se pudo abrir el .zip (falta JSZip).');
             const zip = await JSZip.loadAsync(f);
-            const entries = Object.values(zip.files).filter(e => !e.dir && esImg(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name));
+            const entries = Object.values(zip.files).filter(e => !e.dir && esImg(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name) && window.Importador.sano(f, e.name));
             for (const e of entries) out.push({ ruta: e.name, blob: await e.async('blob') });
         } else if (esImg(f.name)) out.push({ ruta: f.webkitRelativePath || f.name, blob: f });
     }
@@ -502,7 +499,7 @@ function nombreDeRuta(ruta) {
 }
 
 async function importarSueltas(files) {
-    mostrarCargaGlobal('Leyendo imágenes...');
+    showLoader('IMPORTANDO', 'Leyendo las imágenes...');
     try {
         const lista = await leerSueltas(files);
         if (!lista.length) { ocultarCargaGlobal(); alert('❌ No encontré imágenes (PNG/JPG/WEBP) en lo que subiste.'); return; }
@@ -510,7 +507,8 @@ async function importarSueltas(files) {
         const unicos = [];
         const porHash = new Map();
         for (let i = 0; i < lista.length; i++) {
-            if (i % 8 === 0) { showLoader('IMPORTANDO', `Recortando ${i + 1} / ${lista.length}...`); await new Promise(r => setTimeout(r, 0)); }
+            Carga.avance(i, lista.length, { unidad: 'imágenes', detalle: 'Recortando ' + lista[i].ruta });
+            await Carga.respirar();
             const bmp = await createImageBitmap(lista[i].blob);
             const W = bmp.width, H = bmp.height;
             const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -538,6 +536,7 @@ async function importarSueltas(files) {
             frames.push({ name: nombreDeRuta(lista[i].ruta), u, left: x0, top: y0, w: tw, h: th, W, H });
         }
 
+        showLoader('ARMANDO LA HOJA', `Acomodando ${unicos.length} imágenes únicas...`);
         // Empaquetado por estantes (de mayor a menor alto) en una hoja casi cuadrada
         const PAD = 2;
         const area = unicos.reduce((s, q) => s + (q.w + PAD) * (q.h + PAD), 0);

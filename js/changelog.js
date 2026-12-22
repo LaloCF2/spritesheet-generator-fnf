@@ -1,7 +1,20 @@
 const CHANGELOG_DATA = [
     {
-        version: "1.6.0",
+        version: "1.7.0",
         date: "Actual",
+        changes: [
+            "<b><span style='color: #ff3366;'>[NUEVO] Revisión de todo lo que importas:</span></b> Cada archivo se lee completo y se revisa por dentro antes de usarlo, no solo su extensión: PNG, JPG, WEBP, GIF, XML, JSON, OGG, MP3, WAV, ASTC y cada archivo dentro de un ZIP. Si uno está cortado, dañado, vacío o es de otro tipo, te dice cuál es y por qué; los demás se importan igual.",
+            "<b><span style='color: #00e5ff;'>[NUEVO] Ventana de carga con datos reales:</span></b> Porcentaje, cantidad cargada, tiempo transcurrido y tiempo restante medidos del trabajo hecho (bytes, bloques, frames o archivos), al importar, procesar y descargar. Cuando el navegador no permite medir un paso, se muestra solo el tiempo, sin inventar un porcentaje.",
+            "<b><span style='color: #ff9f1a;'>[NUEVO] Aviso si el PNG y el XML no coinciden:</span></b> Al subir los dos, avisa si hay frames que quedan fuera de la imagen.",
+            "<b><span style='color: #00ff88;'>[MEJORA] Descargas comprobadas:</span></b> El archivo final se vuelve a leer y se comprueba antes de guardarse, y al terminar ves su peso y cuánto tardó.",
+            "<b><span style='color: #b57cff;'>[MEJORA] PNG a ASTC más rápido y sin esperas:</span></b> Se quitaron unos 4 segundos de pausas con porcentajes simulados. El avance ahora cuenta los bloques comprimidos y el resultado es idéntico.",
+            "<b><span style='color: #ff7eb3;'>[MEJORA] Compresor PNG sin congelar la pantalla:</span></b> La compresión trabaja en segundo plano.",
+            "<b><span style='color: #00ff88;'>[CORRECCIÓN] Detalles:</span></b> Las imágenes sueltas del Creador de GIF ya no se quedan sin responder si una está dañada; el Conversor Atlas explica qué archivos no usó; los archivos XML y JSON guardados en UTF-16 se convierten solos; los errores al crear un ZIP ya no dejan la ventana de carga abierta; y cambiar de sección es inmediato."
+        ]
+    },
+    {
+        version: "1.6.0",
+        date: "Anterior",
         changes: [
             "<b><span style='color: #ff3366;'>[NUEVO] Animate Atlas - Crear mi personaje:</span></b> Haz tu propio personaje: sube imágenes sueltas, partes del personaje o un .zip, acomódalas en cada frame (arrastrar, cruceta con paso de 1 a 10 px, escala, giro, opacidad, voltear, capas), crea sus animaciones (idle, singLEFT...) con papel cebolla y reproducción, y genera el PNG + XML + JSON para characters/. Las capas exportadas con el mismo lienzo se acomodan solas, idle0000.png, idle0001.png... se vuelven animaciones, y el proyecto se guarda en .zip y en el historial.",
             "<b><span style='color: #ff3366;'>[NUEVO] Animate Atlas - Afinador y Resolución:</span></b> Pestaña Afinador (como la del Optimizador): mueve el offset del JSON, un frame o toda la animación con paso de 1 a 10 px, animación fantasma para alinear, duplicar, borrar y reordenar frames. Opciones de resolución al exportar: Fácil (Original / Grande / Medio / Pequeño), Porcentaje (50% = la mitad), Tamaño de hoja (4096, 2048...) y Peso, con recomendado según tu atlas y la medida y peso calculados antes de exportar.",
