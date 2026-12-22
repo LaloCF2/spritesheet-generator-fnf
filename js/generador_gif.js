@@ -76,7 +76,8 @@ document.getElementById('gifPngUpload')?.addEventListener('change', async (e) =>
 
 async function checkModoC() {
     if(tempXmlFile && tempPngFile) {
-        mostrarCargaGlobal("Procesando archivos...");
+        mostrarCargaGlobal("ABRIENDO XML + PNG", "Preparando las animaciones...");
+        try {
         imgSpritesheet = await fileToImage(tempPngFile);
         let xmlText = await tempXmlFile.text();
         let parser = new DOMParser();
@@ -87,7 +88,13 @@ async function checkModoC() {
         tempPngFile = null;
         
         iniciarModoC();
-        ocultarCargaGlobal();
+        window.Importador.cotejarAtlas(xmlDoc, imgSpritesheet.width, imgSpritesheet.height);
+        } catch (err) {
+            console.error(err);
+            alert('❌ No se pudieron abrir los archivos: ' + err.message);
+        } finally {
+            ocultarCargaGlobal();
+        }
     }
 }
 
@@ -98,7 +105,7 @@ document.getElementById('gifPngUnicoUpload')?.addEventListener('change', async (
     let inp = e.target;
     await window.validateAndProcessFile(inp, 'png', {
         onSuccess: async (file, img) => {
-            mostrarCargaGlobal("Procesando spritesheet...");
+            mostrarCargaGlobal("ABRIENDO LA HOJA", "Preparando la vista...");
             imgSpritesheet = img;
             iniciarModoB();
             ocultarCargaGlobal();
@@ -133,18 +140,26 @@ document.getElementById('gifSueltasUpload')?.addEventListener('change', async (e
     }
 
     window.setImportButtonState(btn, 'success');
-    mostrarCargaGlobal("Procesando imágenes...");
+    mostrarCargaGlobal("ABRIENDO IMÁGENES", "Preparando los frames...");
     archivosSueltos = files.filter(f => /\.(png|jpg|jpeg|webp)$/i.test(f.name) || f.type.startsWith('image/'));
-    iniciarModoA();
-    ocultarCargaGlobal();
+    try {
+        await iniciarModoA();
+    } catch (err) {
+        console.error(err);
+        alert('❌ No se pudieron abrir las imágenes: ' + err.message);
+    } finally {
+        ocultarCargaGlobal();
+    }
 });
 
 function fileToImage(file) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         let reader = new FileReader();
+        reader.onerror = () => reject(new Error(`no se pudo leer «${file.name}».`));
         reader.onload = (e) => {
             let img = new Image();
             img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error(`«${file.name}» está dañada o no es una imagen.`));
             img.src = e.target.result;
         };
         reader.readAsDataURL(file);
@@ -172,6 +187,7 @@ async function iniciarModoA() {
     let maxHeight = 0;
     
     for(let i=0; i<archivosSueltos.length; i++) {
+        Carga.avance(i, archivosSueltos.length, { unidad: 'imágenes', detalle: 'Abriendo ' + archivosSueltos[i].name });
         let img = await fileToImage(archivosSueltos[i]);
         loadedImages.push(img);
         if(img.width > maxWidth) maxWidth = img.width;
@@ -668,7 +684,7 @@ function extraerFramesGif() {
         return;
     }
     
-    mostrarCargaGlobal("Extrayendo frames...");
+    mostrarCargaGlobal("EXTRAYENDO FRAMES", "Recortando las cajas marcadas...");
     setTimeout(() => {
         renderizarFramesModoB();
         ocultarCargaGlobal();
@@ -1424,7 +1440,7 @@ async function generarGif() {
     let duracionTotalSecs = duracionCicloMs / 1000;
     let delaysCentisecs = calcularDelaysPorFrame(duracionTotalSecs, numFrames);
     
-    mostrarCargaGlobal("Codificando la animación GIF al tempo musical BPM...");
+    mostrarCargaGlobal("CREANDO EL GIF", "Sincronizando con el BPM...");
     
     // Permitir que el modal de carga se muestre en el DOM antes del proceso
     await new Promise(r => setTimeout(r, 60));
@@ -1476,6 +1492,8 @@ async function generarGif() {
             let ctx = frameCanvas.getContext('2d', { willReadFrequently: true });
             
             for (let i = 0; i < frameCanvases.length; i++) {
+                Carga.avance(i, frameCanvases.length, { unidad: 'frames', detalle: 'Codificando la animación' });
+                await Carga.respirar();
                 let orig = frameCanvases[i];
                 let ox = Math.round((gifWidth - orig.width) / 2);
                 let oy = Math.round((gifHeight - orig.height) / 2);
@@ -1573,6 +1591,7 @@ async function generarGif() {
             
             let btnDown = document.getElementById('btnDescargarGif');
             btnDown.href = gifFinalUrl;
+            btnDown.onclick = (e) => { e.preventDefault(); Carga.descargar(blob, btnDown.download); };
             let nombreAnim = (document.getElementById('selectAnimacionXML')?.value) || 'animacion_bpm';
             btnDown.download = nombreAnim + ".gif";
             
@@ -1614,6 +1633,7 @@ async function generarGif() {
                 
                 let btnDown = document.getElementById('btnDescargarGif');
                 btnDown.href = gifFinal;
+                btnDown.onclick = null;
                 let nombreAnim = (document.getElementById('selectAnimacionXML')?.value) || 'animacion_bpm';
                 btnDown.download = nombreAnim + ".gif";
                 

@@ -70,8 +70,6 @@ document.getElementById('imgCompresorUpload')?.addEventListener('change', async 
         return;
     }
 
-    showLoader("CARGANDO...", "Validando imagen .PNG...");
-
     await window.validateAndProcessFile(inp, 'png', {
         onSuccess: async (file, img) => {
             compNombreArchivo = file.name;
@@ -99,11 +97,12 @@ document.getElementById('imgCompresorUpload')?.addEventListener('change', async 
             document.getElementById('btnDownloadComp').style.display = 'none';
 
             // Analizar colores y calcular el nivel recomendado
-            showLoader("ANALIZANDO COLORES", "Buscando el nivel de compresión ideal para tu imagen...");
-            await pensar(80);
+            showLoader("ANALIZANDO COLORES", "Contando los colores de la imagen...");
+            await pensar(40);
             try {
                 compAnalysis = PNGOptimizer.analyze(cCtx.getImageData(0, 0, cvs.width, cvs.height));
-                compRecommended = PNGOptimizer.recommend(compAnalysis);
+                compRecommended = await PNGOptimizer.recommendAsync(compAnalysis, (h, t) =>
+                    Carga.avance(h, t, { unidad: 'pruebas', detalle: 'Buscando el nivel de compresión ideal...' }));
                 const slider = document.getElementById('sliderCompColors');
                 slider.value = compRecommended.level;
                 const box = document.getElementById('boxCompRecommend');
@@ -131,17 +130,22 @@ document.getElementById('imgCompresorUpload')?.addEventListener('change', async 
     });
 });
 
+// Avance real del compresor PNG (llega del proceso en segundo plano)
+function avancePng(paso) {
+    Carga.avance(paso.hecho, paso.total, { detalle: paso.texto, dato: `Paso ${paso.n}` + (paso.de ? ` de ${paso.de}` : "") });
+}
+
 async function ejecutarCompresion() {
     if (!compAnalysis) return alert("❌ Primero selecciona una imagen PNG.");
     let level = parseInt(document.getElementById('sliderCompColors').value) || 0;
     let dither = document.getElementById('chkCompDither').checked;
 
-    showLoader("COMPRIMIENDO PNG", "Eligiendo la mejor paleta de colores y comprimiendo...<br><br><span style='color:var(--accent-pink); font-size: 0.8rem;'>⚠️ Tu pantalla puede congelarse un momento con imágenes grandes, por favor espera...</span>");
-    await pensar(120);
+    showLoader("COMPRIMIENDO PNG", "Preparando la imagen...");
+    await pensar(40);
 
     try {
         const t0 = performance.now();
-        const result = PNGOptimizer.compress(compAnalysis, level, { dither });
+        const result = await PNGOptimizer.compressAsync(compAnalysis, level, { dither }, avancePng);
         const secs = ((performance.now() - t0) / 1000).toFixed(1);
 
         // Si el PNG original ya era más ligero (pasa con PNGs ya optimizados), se entrega el original
@@ -167,6 +171,7 @@ async function ejecutarCompresion() {
         let url = URL.createObjectURL(blob);
         const resultImg = new Image();
         await new Promise((resolve, reject) => { resultImg.onload = resolve; resultImg.onerror = reject; resultImg.src = url; });
+        URL.revokeObjectURL(url);
         compResultCanvas = document.createElement('canvas');
         compResultCanvas.width = resultImg.naturalWidth;
         compResultCanvas.height = resultImg.naturalHeight;
@@ -181,12 +186,7 @@ async function ejecutarCompresion() {
         toggle.style.display = 'inline-block';
 
         let btnDown = document.getElementById('btnDownloadComp');
-        btnDown.onclick = () => {
-            let a = document.createElement('a');
-            a.href = url;
-            a.download = compNombreArchivo.replace(/\.[^/.]+$/, "_compressed.png");
-            a.click();
-        };
+        btnDown.onclick = () => Carga.descargar(blob, compNombreArchivo.replace(/\.[^/.]+$/, "_compressed.png"));
 
         btnDown.style.display = 'block';
         ocultarCargaGlobal();

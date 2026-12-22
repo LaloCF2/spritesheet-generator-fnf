@@ -521,8 +521,9 @@
         if (typeof JSZip === 'undefined') throw new Error('No se pudo cargar el lector de ZIP (revisa tu conexión).');
         const zip = await JSZip.loadAsync(file);
         const out = [];
-        const entries = Object.values(zip.files).filter(e => !e.dir && !/(^|\/)(__MACOSX|\.)/.test(e.name) && /\.(json|png|zip)$/i.test(e.name));
+        const entries = Object.values(zip.files).filter(e => !e.dir && !/(^|\/)(__MACOSX|\.)/.test(e.name) && /\.(json|png|zip)$/i.test(e.name) && window.Importador.sano(file, e.name));
         for (const e of entries) {
+            Carga.avance(entries.indexOf(e), entries.length, { unidad: 'archivos', detalle: 'Sacando ' + e.name });
             const blob = await e.async('blob');
             out.push(new File([blob], baseName(e.name), { type: /\.png$/i.test(e.name) ? 'image/png' : 'application/json' }));
         }
@@ -1065,16 +1066,18 @@
         return { W: Math.max(1, best.W), H: Math.max(1, best.H), pos };
     }
 
-    async function encodePng(canvas) {
+    async function encodePng(canvas, al) {
         const mode = $('selAtlasCompress').value;
         const g = canvas.getContext('2d', { willReadFrequently: true });
         if (typeof PNGOptimizer !== 'undefined' && canvas.width * canvas.height <= 8192 * 8192) {
             try {
-                const an = PNGOptimizer.analyze(g.getImageData(0, 0, canvas.width, canvas.height));
+                const data = g.getImageData(0, 0, canvas.width, canvas.height);
+                if (al) await Carga.ceder();
+                const an = PNGOptimizer.analyze(data);
                 let level = 0;
                 if (mode === 'rec') level = PNGOptimizer.recommend(an).level;
                 else if (mode === 'max') level = Math.max(PNGOptimizer.recommend(an).level, 60);
-                const r = PNGOptimizer.compress(an, level, { dither: false });
+                const r = await PNGOptimizer.compressAsync(an, level, { dither: false }, al);
                 const own = await new Promise(res => canvas.toBlob(res, 'image/png'));
                 const blob = new Blob([r.bytes], { type: 'image/png' });
                 return (own && own.size < blob.size && mode === 'lossless') ? own : blob;
@@ -1082,6 +1085,8 @@
         }
         return await new Promise(res => canvas.toBlob(res, 'image/png'));
     }
+
+    const avancePng = (p) => Carga.avance(p.hecho, p.total, { detalle: p.texto, dato: `Paso ${p.n}` + (p.de ? ` de ${p.de}` : "") });
 
     function charPath(orig, base) {
         const s = String(orig || '');
@@ -1175,11 +1180,11 @@
         const names = exportNames(list);
         const total = list.reduce((s, a) => s + animLength(a), 0);
 
-        showLoader('RENDERIZANDO', `Generando frames... 0 / ${total}`);
+        showLoader('RENDERIZANDO', `Preparando ${total} frames...`);
         await sleep(40);
         const built = await buildSheet(list, f, {
             dedupe, pad,
-            progress: (done, tot, a) => { if ($('globalLoaderText')) showLoader('RENDERIZANDO', `Generando frames... ${done} / ${tot}<br><small>${esc(a.name)}</small>`); }
+            progress: (done, tot, a) => Carga.avance(done, tot, { unidad: 'frames', detalle: a.name })
         });
         const { frames, uniq, pk, sheet, ux0, uy0, FW, FH } = built;
         showLoader('EMPAQUETANDO', `Acomodando ${uniq.length} sprites únicos...`);
@@ -1203,7 +1208,7 @@
 
         showLoader('COMPRIMIENDO', 'Optimizando el PNG...');
         await sleep(40);
-        const pngBlob = wantPng ? await encodePng(sheet) : null;
+        const pngBlob = wantPng ? await encodePng(sheet, avancePng) : null;
 
         const zip = new JSZip();
         if (wantPng) zip.file(png, pngBlob);
@@ -1211,7 +1216,7 @@
         if (wantJson && json) zip.file(base + '.json', JSON.stringify(json, null, 2));
         const zipBlob = await zip.generateAsync({ type: 'blob' });
         S.lastExport = { blob: zipBlob, name: base + '_Sparrow.zip', meta: { ux0, uy0, FW, FH, names, scale: f } };
-        download(zipBlob, S.lastExport.name);
+        await download(zipBlob, S.lastExport.name);
         ocultarCargaGlobal();
 
         showResult(sheet, {
@@ -1319,7 +1324,7 @@
             g.drawImage(m.img, 0, 0, W, H);
             showLoader('COMPRIMIENDO', `Optimizando ${esc(m.pngName)}...`);
             await sleep(30);
-            const blob = await encodePng(cv);
+            const blob = await encodePng(cv, avancePng);
             totalPng += blob.size;
             if (!preview) preview = cv;
             folder.file(m.jsonName, JSON.stringify(j));
@@ -1333,7 +1338,7 @@
         }
         const zipBlob = await zip.generateAsync({ type: 'blob' });
         S.lastExport = { blob: zipBlob, name: base + (f !== 1 ? `_${Math.round(f * 100)}pct` : '') + '_Atlas.zip' };
-        download(zipBlob, S.lastExport.name);
+        await download(zipBlob, S.lastExport.name);
         ocultarCargaGlobal();
         showResult(preview, {
             frames: S.sprites.size + ' piezas', unique: S.maps.length + ' hoja' + (S.maps.length > 1 ? 's' : ''), w: preview.width, h: preview.height, weight: totalPng,
@@ -1342,10 +1347,7 @@
     }
 
     function download(blob, name) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = name;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 8000);
+        return Carga.descargar(blob, name);
     }
 
     function showResult(canvas, st) {
@@ -1362,7 +1364,6 @@
         cv.style.display = 'block';
         $('atlasSheetHint').style.display = 'none';
         $('btnAtlasDownloadAgain').style.display = '';
-        if (window.UI) window.UI.toast('¡Listo! Se descargó ' + S.lastExport.name, 'ok');
     }
 
     async function ejecutarAtlasBaker() {
@@ -1419,9 +1420,11 @@
         inp.addEventListener('change', async () => {
             if (!inp.files || !inp.files.length) return;
             const files = [...inp.files];
-            mostrarCargaGlobal('Leyendo archivos del atlas...');
-            try { await ingest(files, force); }
-            catch (e) { if (window.UI) window.UI.toast(e.message, 'err'); console.error(e); }
+            mostrarCargaGlobal('ABRIENDO EL ATLAS', 'Armando las animaciones...');
+            try {
+                const problems = await ingest(files, force);
+                if (problems.length) alert({ type: 'warn', title: 'Algunos archivos no se usaron', body: problems.join('\n') });
+            } catch (e) { if (window.UI) window.UI.toast(e.message, 'err'); console.error(e); }
             finally { ocultarCargaGlobal(); markButtons(); }
         });
     }
@@ -1450,9 +1453,7 @@
             const o = $('dragOverlay'); if (o) o.style.display = 'none';
             const files = e.dataTransfer && e.dataTransfer.files ? [...e.dataTransfer.files] : [];
             if (!files.length) return;
-            mostrarCargaGlobal('Leyendo archivos del atlas...');
-            try { await ingest(files); } catch (err) { if (window.UI) window.UI.toast(err.message, 'err'); }
-            finally { ocultarCargaGlobal(); markButtons(); }
+            window.Importador.soltarEn('atlasAllUpload', files);
         });
 
         document.querySelectorAll('[data-at-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.atTab)));

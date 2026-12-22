@@ -1,6 +1,15 @@
 # Spritesheet Generator FNF - Historial de Versiones
 
-## Versión 1.6.0 (Actual)
+## Versión 1.7.0 (Actual)
+- **[NUEVO] Revisión de todo lo que importas:** Cada archivo se lee completo y se revisa por dentro antes de usarlo, no solo su extensión: PNG, JPG, WEBP, GIF, XML, JSON, OGG, MP3, WAV, ASTC y cada archivo dentro de un ZIP. Si uno está cortado, dañado, vacío o es de otro tipo, te dice cuál es y por qué; los demás se importan igual.
+- **[NUEVO] Ventana de carga con datos reales:** Porcentaje, cantidad cargada, tiempo transcurrido y tiempo restante medidos del trabajo hecho (bytes, bloques, frames o archivos), al importar, procesar y descargar. Cuando el navegador no permite medir un paso, se muestra solo el tiempo, sin inventar un porcentaje.
+- **[NUEVO] Aviso si el PNG y el XML no coinciden:** Al subir los dos, avisa si hay frames que quedan fuera de la imagen.
+- **[MEJORA] Descargas comprobadas:** El archivo final se vuelve a leer y se comprueba antes de guardarse, y al terminar ves su peso y cuánto tardó.
+- **[MEJORA] PNG a ASTC más rápido y sin esperas:** Se quitaron unos 4 segundos de pausas con porcentajes simulados. El avance ahora cuenta los bloques comprimidos y el resultado es idéntico.
+- **[MEJORA] Compresor PNG sin congelar la pantalla:** La compresión trabaja en segundo plano.
+- **[CORRECCIÓN] Detalles:** Las imágenes sueltas del Creador de GIF ya no se quedan sin responder si una está dañada; el Conversor Atlas explica qué archivos no usó; los archivos XML y JSON guardados en UTF-16 se convierten solos; los errores al crear un ZIP ya no dejan la ventana de carga abierta; y cambiar de sección es inmediato.
+
+## Versión 1.6.0
 - **[NUEVO] Animate Atlas - Crear mi personaje:**
   - Proyecto propio: sube imágenes sueltas, partes del personaje o un `.zip`. Si todas las capas vienen del mismo lienzo, se acomodan solas; los nombres tipo `idle0000.png`, `idle0001.png`... se convierten en animaciones.
   - Acomoda cada frame: arrastrar con el dedo o el ratón, cruceta con paso de **1 a 10 px** (se repite al mantenerla), X / Y, escala, alto, giro, opacidad, voltear, capas delante/detrás, "solo este frame" o "todos los frames", deshacer.

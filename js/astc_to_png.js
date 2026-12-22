@@ -93,7 +93,7 @@
 
     async function processAstcFile(file, data) {
         if (typeof mostrarCargaGlobal === 'function') {
-            mostrarCargaGlobal("Decodificando textura ASTC con WebAssembly...");
+            mostrarCargaGlobal("ABRIENDO LA TEXTURA", "Decodificando los bloques ASTC...");
         }
 
         try {
@@ -161,19 +161,11 @@
             const baseName = currentAstcFile ? currentAstcFile.name.replace(/\.[^/.]+$/, "") : "textura_astc";
             const downloadName = baseName + ".png";
 
-            currentDecoded.canvas.toBlob((blob) => {
-                if (!blob) {
-                    alert("Error al generar PNG.");
-                    return;
-                }
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = downloadName;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            Carga.mostrar('CREANDO EL PNG', `${currentDecoded.canvas.width}×${currentDecoded.canvas.height} px, sin pérdida`);
+            currentDecoded.canvas.toBlob(async (blob) => {
+                if (blob) await Carga.descargar(blob, downloadName);
+                else alert("❌ El navegador se quedó sin memoria para crear un PNG tan grande.");
+                Carga.ocultar();
             }, 'image/png');
         });
     }
@@ -265,9 +257,7 @@
         if (overlay) overlay.style.display = 'none';
 
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            const file = e.dataTransfer.files[0];
-            fileInput.files = e.dataTransfer.files;
-            fileInput.dispatchEvent(new Event('change'));
+            window.Importador.soltarEn('astcFileInput', [...e.dataTransfer.files]);
         }
     });
 

@@ -172,7 +172,7 @@
             }
 
             if (typeof mostrarCargaGlobal === 'function') {
-                mostrarCargaGlobal('Cargando y analizando textura .ASTC...');
+                mostrarCargaGlobal('ABRIENDO LA TEXTURA', 'Decodificando los bloques ASTC...');
             }
 
             await window.validateAndProcessFile(inp, 'astc', {
@@ -251,7 +251,7 @@
             const quality = selQuality ? (selQuality.value || 'fast') : 'fast';
 
             if (typeof mostrarCargaGlobal === 'function') {
-                mostrarCargaGlobal(`Recomprimiendo ASTC (Bloque ${bx}×${by}, ${quality})...\nReduciendo peso conservando 100% resolución.`);
+                mostrarCargaGlobal('RECOMPRIMIENDO LA TEXTURA', `Bloque ${bx}×${by}, misma resolución`);
             }
 
             try {
@@ -276,7 +276,8 @@
                     blockY: by,
                     quality: quality,
                     mode: 'safe',
-                    bleedAlpha: chkCleanAlpha ? chkCleanAlpha.checked : true
+                    bleedAlpha: chkCleanAlpha ? chkCleanAlpha.checked : true,
+                    onProgress: Carga.avance
                 });
 
                 const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
@@ -328,14 +329,7 @@
             const downloadName = baseName + '_compressed.astc';
 
             const blob = new Blob([currentCompressedResult.astcBytes], { type: 'application/octet-stream' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = downloadName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            Carga.descargar(blob, downloadName);
         });
     }
 
@@ -360,10 +354,7 @@
         if (overlay) overlay.style.display = 'none';
 
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            if (fileInput) {
-                fileInput.files = e.dataTransfer.files;
-                fileInput.dispatchEvent(new Event('change'));
-            }
+            window.Importador.soltarEn('astcCompressUpload', [...e.dataTransfer.files]);
         }
     });
 

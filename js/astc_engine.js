@@ -776,7 +776,7 @@
      * solo los bloques del borde que dejaron residuos (alfa fantasma alrededor del personaje),
      * probar varias variantes con calidad máxima y quedarse con la que menos error visual deja.
      */
-    function repairEdgeBlocks(payload, src, width, height, bx, by, encoder, baseConfig, swizzle) {
+    async function repairEdgeBlocks(payload, src, width, height, bx, by, encoder, baseConfig, swizzle, onProgress) {
         const t0 = performance.now();
         const nbx = Math.ceil(width / bx);
         const nby = Math.ceil(height / by);
@@ -817,7 +817,12 @@
         // Recomprime una lista de bloques con varias variantes de entrada (empaquetados en un mosaico,
         // una sola llamada al codificador por variante) y se queda, bloque a bloque, con la opción
         // de menor error visual frente a la entrada real (incluida la que ya había).
-        const tryVariants = (blocks, transforms) => {
+        const tryVariants = async (todos, transforms, detalle) => {
+          let changed = 0, lote = 96;
+          // Por lotes: los bloques ASTC son independientes, así que el resultado es el mismo y se conoce el avance
+          for (let ini = 0; ini < todos.length;) {
+            const tLote = performance.now();
+            const blocks = todos.slice(ini, ini + lote);
             const cols = Math.ceil(Math.sqrt(blocks.length));
             const rows = Math.ceil(blocks.length / cols);
             const tw = cols * bx, th = rows * by;
@@ -839,7 +844,6 @@
                 const p = new Uint8Array(encoder.compressImage({ dimX: tw, dimY: th, dimZ: 1, dataType: 0, data: t }, exhaustive, swizzle, 1));
                 return { payload: p, dec: decodePayloadUpright(p, tw, th, bx, by) };
             });
-            let changed = 0;
             blocks.forEach((b, k) => {
                 const gx = b % nbx, gy = (b / nbx) | 0;
                 const tx = (k % cols) * bx, ty = ((k / cols) | 0) * by;
@@ -855,12 +859,17 @@
                     changed++;
                 }
             });
-            curDec = decodePayloadUpright(out, width, height, bx, by);
-            return changed;
+            ini += blocks.length;
+            lote = ajustarLote(lote, performance.now() - tLote, 16, 4096);
+            if (onProgress) onProgress(ini, todos.length, { unidad: 'bloques', detalle });
+            await respirar();
+          }
+          curDec = decodePayloadUpright(out, width, height, bx, by);
+          return changed;
         };
 
         // Etapa 1: misma entrada con calidad máxima (como "astcenc -exhaustive") en todos los bloques malos
-        let repaired = tryVariants(bad, [null]);
+        let repaired = await tryVariants(bad, [null], 'Puliendo los bordes');
 
         // Etapa 2: solo los bloques que siguen con residuos prueban un borde más definido
         const stillBad = bad.filter(b => {
@@ -878,10 +887,10 @@
             return false;
         });
         if (stillBad.length > 0) {
-            repaired += tryVariants(stillBad, [
+            repaired += await tryVariants(stillBad, [
                 a => (a < 96 ? 0 : a >= 200 ? 255 : Math.round((a - 96) * 255 / 104)),   // borde más definido
                 a => (a < 128 ? 0 : a >= 176 ? 255 : Math.round((a - 128) * 255 / 48))   // borde muy definido
-            ]);
+            ], 'Quitando residuos de los bordes');
         }
 
         // Medir el resultado final
@@ -899,6 +908,29 @@
                 seg: +((performance.now() - t0) / 1000).toFixed(1)
             }
         };
+    }
+
+    const respirar = () => (global.Carga ? global.Carga.respirar() : new Promise(r => setTimeout(r, 0)));
+    // Tamaño del siguiente lote para que cada uno tarde ~120 ms (pantalla fluida y avance constante)
+    const ajustarLote = (n, ms, min, max) => Math.max(min, Math.min(max, Math.round(n * Math.max(0.25, Math.min(4, 120 / Math.max(1, ms))))));
+
+    // Codifica por franjas horizontales de bloques completos. El resultado es idéntico byte a byte a codificar
+    // la imagen de una vez, y permite informar cuántos bloques van.
+    async function compressStrips(encoder, img, config, swizzle, threads, onProgress) {
+        const porFila = Math.ceil(img.dimX / config.blockX), filas = Math.ceil(img.dimY / config.blockY);
+        const out = new Uint8Array(porFila * filas * 16);
+        let lote = Math.max(1, Math.ceil(filas / 64));
+        for (let f = 0; f < filas;) {
+            const t = performance.now();
+            const n = Math.min(lote, filas - f), y0 = f * config.blockY, alto = Math.min(img.dimY - y0, n * config.blockY);
+            const data = img.data.slice(y0 * img.dimX * 4, (y0 + alto) * img.dimX * 4);
+            out.set(new Uint8Array(encoder.compressImage({ dimX: img.dimX, dimY: alto, dimZ: 1, dataType: 0, data }, config, swizzle, threads)), f * porFila * 16);
+            f += n;
+            lote = ajustarLote(n, performance.now() - t, 1, filas);
+            if (onProgress) onProgress(f * porFila, filas * porFila, { unidad: 'bloques', detalle: `Comprimiendo bloques ${config.blockX}×${config.blockY}` });
+            await respirar();
+        }
+        return out;
     }
 
     async function encodeCanvasToAstc(canvas, options = {}) {
@@ -993,12 +1025,12 @@
 
         const hasThreading = typeof SharedArrayBuffer !== 'undefined' && typeof Atomics !== 'undefined';
         const threads = hasThreading ? Math.max(1, (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) : 1;
-        let payload = new Uint8Array(encoder.compressImage(rawImage, rawConfig, rawSwizzle, threads));
+        let payload = await compressStrips(encoder, rawImage, rawConfig, rawSwizzle, threads, options.onProgress);
 
         // Pulido de bordes: recomprime los bloques que dejaron residuos alrededor del personaje
         let repairReport = null;
         if (options.repair !== false) {
-            const fixed = repairEdgeBlocks(payload, rgba, width, height, blockX, blockY, encoder, rawConfig, rawSwizzle);
+            const fixed = await repairEdgeBlocks(payload, rgba, width, height, blockX, blockY, encoder, rawConfig, rawSwizzle, options.onProgress);
             payload = fixed.payload;
             repairReport = fixed.report;
         }

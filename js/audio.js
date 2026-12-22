@@ -162,7 +162,7 @@ async function audioAgregarArchivos(files) {
             avisos.push(`«${f.name}» ya estaba en la lista.`); continue;
         }
         try {
-            showLoader("COMPRESOR DE AUDIO", `Revisando «${escAudio(f.name)}»...`);
+            showLoader("ABRIENDO EL AUDIO", `Decodificando «${escAudio(f.name)}»...`);
             await decodificarAudio(f);
         } catch (err) {
             errores.push(`«${f.name}»: ${err.message}`);
@@ -222,7 +222,7 @@ async function leerZipAudios(zipFile) {
     if (typeof JSZip === 'undefined') throw new Error('no se pudo cargar el lector de .zip (revisa tu conexión).');
     let zip;
     try { zip = await JSZip.loadAsync(zipFile); } catch (err) { throw new Error('el .zip está dañado o no es un .zip válido.'); }
-    const entradas = Object.values(zip.files).filter(f => !f.dir && !/(^|\/)(__MACOSX|\.)/.test(f.name));
+    const entradas = Object.values(zip.files).filter(f => !f.dir && !/(^|\/)(__MACOSX|\.)/.test(f.name) && window.Importador.sano(zipFile, f.name));
     const audios = entradas.filter(f => AUDIO_EXT.includes(extDe(f.name)));
     const otros = entradas.length - audios.length;
     const avisos = [];
@@ -237,6 +237,7 @@ async function leerZipAudios(zipFile) {
     let agregados = 0;
     const base = zipFile.name.replace(/\.zip$/i, '');
     for (const ent of lista) {
+        Carga.avance(lista.indexOf(ent), lista.length, { unidad: 'audios', detalle: 'Sacando ' + ent.name });
         const partes = ent.name.split('/');
         const nombre = partes.pop();
         const ruta = partes.join('/');
@@ -592,6 +593,26 @@ function detectBPM(file) {
 // ---------------------------------------------------------------
 let audioProgresoActual = null;   // item que se está comprimiendo (para la barra de progreso)
 
+// Tamaño real de ffmpeg-core.wasm 0.12.6. El servidor lo manda comprimido, así que Content-Length no sirve
+// para calcular el porcentaje: se compara lo recibido (ya descomprimido) contra este tamaño.
+const FFMPEG_WASM_BYTES = 32129114;
+
+async function descargarConAvance(url, tipo, total) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`el servidor respondió ${res.status}.`);
+    if (!res.body) return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: tipo }));
+    const partes = [], lector = res.body.getReader();
+    let n = 0;
+    for (;;) {
+        const { done, value } = await lector.read();
+        if (done) break;
+        partes.push(value);
+        n += value.length;
+        if (n <= total) Carga.avance(n, total, { unidad: 'bytes' });
+    }
+    return URL.createObjectURL(new Blob(partes, { type: tipo }));
+}
+
 async function cargarMotorFFmpeg() {
     if (window.ffmpegInstance) return window.ffmpegInstance;
     if (!window.FFmpegWASM || !window.FFmpegUtil) throw new Error("No se pudo cargar el motor de audio. Revisa tu conexión a internet y recarga la página.");
@@ -604,13 +625,9 @@ async function cargarMotorFFmpeg() {
         const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
         if (pct === it.pct) return;
         it.pct = pct;
-        const txt = document.getElementById('globalLoaderText');
-        if (txt) {
-            txt.innerHTML = `
-                <div style="font-size:0.9rem; color:#aaa; margin-bottom:5px;">${escAudio(it.etiquetaProgreso || '')}</div>
-                <div style="font-size:2.5rem; font-weight:900; color:#ffaa00; text-shadow: 0 0 10px rgba(255,170,0,0.5);">${pct}%</div>
-                <div style="font-size:0.8rem; color:#fff; margin-top:5px;">${escAudio(it.nombre)}</div>`;
-        }
+        // Avance de toda la lista, según el tamaño de cada audio
+        const l = audioLote.avance;
+        if (l) Carga.avance(l.hecho + it.tam * pct / 100, l.total, { dato: it.etiquetaProgreso, detalle: `${it.nombre} · ${pct}%` });
     });
     // El worker de FFmpeg 0.12 se crea como módulo: ahí no existe importScripts y el núcleo
     // se carga con import(), por lo que el núcleo DEBE ser la versión ESM (la UMD falla con
@@ -618,11 +635,11 @@ async function cargarMotorFFmpeg() {
     const coreBaseURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
     const ffmpegURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd';
     try {
-        showLoader("MOTOR DE AUDIO", "Descargando motor FFmpeg (~31 MB, solo la primera vez)...<br><br><span style='font-size:0.8rem;color:#ffaa00;'>Puede tardar según tu conexión. ¡No cierres la página!</span>");
+        showLoader("DESCARGANDO EL MOTOR", "Motor de audio FFmpeg, solo la primera vez. No cierres la página.");
         const coreURL = await toBlobURL(`${coreBaseURL}/ffmpeg-core.js`, 'text/javascript');
-        const wasmURL = await toBlobURL(`${coreBaseURL}/ffmpeg-core.wasm`, 'application/wasm');
+        const wasmURL = await descargarConAvance(`${coreBaseURL}/ffmpeg-core.wasm`, 'application/wasm', FFMPEG_WASM_BYTES);
         const classWorkerURL = await toBlobURL(`${ffmpegURL}/814.ffmpeg.js`, 'text/javascript');
-        showLoader("MOTOR DE AUDIO", "Iniciando motor FFmpeg...");
+        showLoader("INICIANDO EL MOTOR", "Preparando FFmpeg...");
         await Promise.race([
             ff.load({ coreURL, wasmURL, classWorkerURL }),
             new Promise((_, reject) => setTimeout(() => reject(new Error("El motor tardó más de 60 segundos en iniciar.")), 60000))
@@ -703,6 +720,8 @@ async function ejecutarCompresionAudio() {
     }
 
     let n = 0, ok = 0, originales = 0, fallos = 0;
+    audioLote.avance = { hecho: 0, total: pendientes.reduce((s, i) => s + i.tam, 0) };
+    showLoader("COMPRIMIENDO AUDIO", `${pendientes.length} audio(s) a ${bitrate}bps`);
     for (const it of pendientes) {
         n++;
         it.estado = 'comprimiendo';
@@ -710,7 +729,6 @@ async function ejecutarCompresionAudio() {
         it.etiquetaProgreso = `Audio ${n} de ${pendientes.length}`;
         audioProgresoActual = it;
         renderAudioLista();
-        showLoader("COMPRIMIENDO AUDIO", `Audio ${n} de ${pendientes.length}: ${escAudio(it.nombre)}`);
         try {
             const blob = await comprimirUnAudio(ff, it, bitrate, n);
             if (blob.size >= it.tam && extDe(it.nombre) === 'ogg') {
@@ -733,6 +751,8 @@ async function ejecutarCompresionAudio() {
             audioLog('err', `«${it.nombre}»: ${it.error}`);
         }
         audioProgresoActual = null;
+        audioLote.avance.hecho += it.tam;
+        Carga.avance(audioLote.avance.hecho, audioLote.avance.total, { dato: it.etiquetaProgreso });
     }
     audioLote.procesando = false;
     ocultarCargaGlobal();
@@ -772,30 +792,23 @@ function textoBotonDescarga() {
 async function descargarAudios() {
     const p = planDescarga();
     if (!p.hechos.length) return alert("⚠️ Primero comprime los audios.");
-    const descargar = (blob, nombre) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = nombre;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-    };
     if (p.soloUnoSuelto) {
         const it = p.hechos[0];
         const bitrate = audioLote.bitrateUsado || '128k';
         const sufijo = bitrate === '48k' ? '_max' : bitrate === '80k' ? '_equil' : '_opt';
-        descargar(it.resultado, it.nombre.replace(/\.[^/.]+$/, '') + sufijo + '.ogg');
+        await Carga.descargar(it.resultado, it.nombre.replace(/\.[^/.]+$/, '') + sufijo + '.ogg');
         audioLog('ok', 'Audio descargado');
         return;
     }
-    showLoader("COMPRESOR DE AUDIO", "Armando el .zip...");
+    showLoader("ARMANDO EL ZIP", "Acomodando las carpetas...");
     try {
         const rutas = rutasDeSalida();
         const zip = new JSZip();
         for (const it of p.hechos) zip.file(rutas.get(it.id), it.resultado);
         const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
-        descargar(blob, p.nombreZip);
+        const entregado = await Carga.descargar(blob, p.nombreZip);
         ocultarCargaGlobal();
+        if (!entregado) return;
         const lista = p.hechos.map(i => rutas.get(i.id)).join('\n');
         audioLog('ok', `ZIP descargado: ${p.nombreZip}`);
         alert(`✅ ZIP descargado: ${p.nombreZip}\nAl descomprimirlo tendrás:\n${lista}`);

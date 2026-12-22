@@ -295,7 +295,7 @@ document.getElementById('jsonUpdateUpload')?.addEventListener('change', async (e
     await window.validateAndProcessFile(inp, 'json', {
         onSuccess: async (file, data) => {
             showLoader("OPTIMIZADOR", "Leyendo el .JSON del personaje...");
-            await pensar(150);
+            await pensar(20);
             let json = data.obj;
             window.uploadedAnimationJSON = {
                 name: file.name,
@@ -461,7 +461,7 @@ async function repackAndExport() {
     let adj = obtenerAjusteJsonActual();
     let jsonExportData = adj ? { name: window.uploadedAnimationJSON.name, content: JSON.stringify(adj.json, null, "\t") } : null;
 
-    showLoader("OPTIMIZADOR", "Comprimiendo .XML + .PNG en .ZIP..."); await pensar(120);
+    showLoader("ARMANDO EL ATLAS", "Quitando frames repetidos y acomodando..."); await pensar(40);
 
     let fu = framesUnicos();
     let uniqueFrames = fu.unicos;
@@ -484,22 +484,31 @@ async function repackAndExport() {
     let xml = construirXmlSparrow(nombreZipPNG, (s) => pos.get(s));
     let informe = (isOptimized || adj) ? construirInformeOptimizacion({ baseName, atlasW: packCanvas.width, atlasH: packCanvas.height, dupCount, adj }) : null;
 
+    showLoader("CREANDO EL PNG", `${packCanvas.width}×${packCanvas.height} px, sin pérdida`);
     packCanvas.toBlob(function (blobPNG) {
+        if (!blobPNG) {
+            ocultarCargaGlobal();
+            return alert(`❌ El navegador se quedó sin memoria para una imagen de ${packCanvas.width}x${packCanvas.height}.\nReduce la resolución o cierra otras pestañas.`);
+        }
         let zip = new JSZip();
         zip.file(nombreZipPNG, blobPNG);
         zip.file(nombreZipXML, xml);
         if (jsonExportData) zip.file(jsonExportData.name, jsonExportData.content);
         if (informe) zip.file("informe_optimizacion.txt", informe);
-        zip.generateAsync({ type: "blob" }).then(function (content) {
-            let aZip = document.createElement('a'); aZip.href = URL.createObjectURL(content);
-            aZip.download = nombreZip; aZip.click();
+        zip.generateAsync({ type: "blob" }).then(async function (content) {
+            let entregado = await Carga.descargar(content, nombreZip);
             ocultarCargaGlobal();
+            if (!entregado) return;
             let msg = `✅ ¡Éxito! ZIP descargado: ${nombreZip}\n` +
                 `• ${nombreZipPNG} (${packCanvas.width}x${packCanvas.height}) y ${nombreZipXML}: se reutilizaron ${dupCount} frames repetidos.`;
             if (adj) msg += `\n• ${jsonExportData.name}: escala ${adj.newScale}, posición [${adj.newPos.join(', ')}], cámara [${adj.newCamPos.join(', ')}].`;
             if (informe) msg += `\n• informe_optimizacion.txt con lo que cambió y lo que sigue igual.`;
             msg += `\nLos archivos tienen su nombre original: solo reemplaza los de tu mod.`;
             alert(msg);
+        }).catch(function (err) {
+            console.error(err);
+            ocultarCargaGlobal();
+            alert("❌ No se pudo crear el ZIP: " + err.message);
         });
     });
 }
@@ -520,12 +529,10 @@ async function exportarActual() {
 
     let xml = construirXmlSparrow(finalBaseName + ".png", (s) => s);
 
-    const blob = new Blob([xml], { type: 'text/xml' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = finalBaseName + ".xml"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    await Carga.descargar(new Blob([xml], { type: 'text/xml' }), finalBaseName + ".xml");
 
     if (jsonExportData) {
-        const blobJSON = new Blob([jsonExportData.content], { type: 'application/json' }); const aJ = document.createElement('a'); aJ.href = URL.createObjectURL(blobJSON);
-        aJ.download = jsonExportData.name; document.body.appendChild(aJ); aJ.click(); document.body.removeChild(aJ);
+        await Carga.descargar(new Blob([jsonExportData.content], { type: 'application/json' }), jsonExportData.name);
     }
     if (isOptimized && window.UI) {
         window.UI.toast("Este botón solo guarda el XML. La imagen reducida se descarga con «Descargar ZIP».", 'warn', 6000);

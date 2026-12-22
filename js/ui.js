@@ -504,7 +504,8 @@
                 const fSize = archivo ? (archivo.size / 1024).toFixed(1) + ' KB' : '--';
                 if (tipo === 'exito') {
                     console.log(`✓ [LOG IMPORTACIÓN - ÉXITO]: "${fName}" importado correctamente.`);
-                    toast(`Archivo importado: ${fName} (${fSize})`, 'ok');
+                    // Si ya pasó por la revisión de contenido, ese aviso trae más datos: no se repite
+                    if (!(window.Importador && archivo && window.Importador.info(archivo))) toast(`Archivo importado: ${fName} (${fSize})`, 'ok');
                     return;
                 }
                 if (tipo === 'formato_incorrecto') {
@@ -532,9 +533,9 @@
         // Pasos del cargador -> registro de actividad
         if (typeof window.mostrarCargaGlobal === 'function') {
             const originalCarga = window.mostrarCargaGlobal;
-            window.mostrarCargaGlobal = function (mensaje) {
-                const txt = stripHtml(mensaje).replace(/\s*\n\s*/g, ' · ');
-                if (txt && !/^Cargando secci/i.test(txt)) addEntry('step', txt);
+            window.mostrarCargaGlobal = function (mensaje, detalle) {
+                const txt = [mensaje, detalle].filter(Boolean).map(stripHtml).join(' · ').replace(/\s*\n\s*/g, ' · ');
+                if (txt) addEntry('step', txt);
                 return originalCarga.apply(this, arguments);
             };
         }
